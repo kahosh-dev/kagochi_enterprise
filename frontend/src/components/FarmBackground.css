@@ -1,170 +1,21 @@
-/* ── Farm Background SVG colour tokens ───────────────────────────── */
-:root {
-  --fb-bg:             #c9d9d0;
-  --fb-sky-glow:       #f7e8b8;
-  --fb-far-hill-top:   #779b69;
-  --fb-far-hill-bot:   #4d7950;
-  --fb-mid-hill:       #5d8050;
-  --fb-near-hill-top:  #426c42;
-  --fb-near-hill-bot:  #183f2b;
-  --fb-sun-halo-inner: #fff4c4;
-  --fb-sun-halo-outer: #f8d68a;
-  --fb-sun:            #ffe8a5;
-  --fb-cloud:          #fff9e8;
-  --fb-bird:           #263e32;
-  --fb-field-top:      #6c8d4c;
-  --fb-field-bot:      #244c31;
-  --fb-crop-row:       #a4bd70;
-  --fb-house-body:     #203f2c;
-  --fb-house-roof:     #493f2c;
-  --fb-house-door:     #e7c77c;
-  --fb-house-window:   #f4d99a;
-  --fb-livestock:      #1d3b2a;
-  --fb-foreground:     #173c29;
-}
-
 .farm-background {
-  position: absolute;
+  position: fixed;
+  inset: 0;
   z-index: 0;
-  inset: 0;
   overflow: hidden;
-  isolation: isolate;
   pointer-events: none;
-  background: var(--fb-bg);
+  background: linear-gradient(145deg, #234d35, #0d2d1e);
 }
-
-.farm-background__photo {
-  position: absolute;
-  inset: -3%;
-  background-image: url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2400&q=85");
-  background-size: cover;
-  background-position: center 54%;
-  transform: scale(1.02);
-  animation: farm-photo-drift 38s ease-in-out infinite alternate;
-}
-
-.farm-background__sky {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(95, 142, 160, .24) 0%, rgba(198, 217, 213, .12) 36%, rgba(242, 219, 169, .28) 67%, rgba(113, 142, 89, .28) 100%);
-}
-
-.farm-background__landscape {
+.farm-background__poster, .farm-background__video, .farm-background__overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
 }
-
-.farm-background__sun-halo {
-  transform-origin: 1090px 245px;
-  animation: farm-sun-breathe 12s ease-in-out infinite alternate;
-}
-
-.farm-background__cloud {
-  transform-box: fill-box;
-  animation: farm-cloud-drift 42s ease-in-out infinite alternate;
-}
-
-.farm-background__cloud--two {
-  animation-duration: 52s;
-  animation-direction: alternate-reverse;
-}
-
-.farm-background__crop-rows {
-  transform-origin: 75% 100%;
-  animation: farm-crops-sway 7s ease-in-out infinite alternate;
-}
-
-.farm-background__birds {
-  animation: farm-birds-glide 28s linear infinite alternate;
-}
-
-.farm-background__livestock {
-  transform-origin: 320px 645px;
-  animation: farm-livestock-shift 9s ease-in-out infinite alternate;
-}
-
-.farm-background__farmhouse {
-  transform-origin: 1160px 530px;
-}
-
-.farm-background__atmosphere {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background:
-    linear-gradient(110deg, rgba(9, 34, 22, .58), rgba(10, 40, 25, .2) 56%, rgba(7, 29, 20, .48)),
-    linear-gradient(0deg, rgba(8, 32, 20, .42), transparent 58%);
-}
-
-.farm-background__foreground {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 1;
-  height: 15%;
-  background: linear-gradient(0deg, rgba(8, 30, 19, .28), transparent);
-}
-
-@keyframes farm-photo-drift {
-  from { transform: scale(1.02) translate3d(-.6%, 0, 0); }
-  to { transform: scale(1.11) translate3d(.8%, -1%, 0); }
-}
-
-@keyframes farm-birds-glide {
-  from { translate: -12px 0; }
-  to { translate: 38px -10px; }
-}
-
-@keyframes farm-livestock-shift {
-  from { translate: 0 0; }
-  to { translate: 4px -1px; }
-}
-
-@keyframes farm-cloud-drift {
-  from { translate: -1.5% 0; }
-  to { translate: 2% 1.5%; }
-}
-
-@keyframes farm-sun-breathe {
-  from { opacity: .72; scale: .96; }
-  to { opacity: 1; scale: 1.04; }
-}
-
-@keyframes farm-crops-sway {
-  from { rotate: -.35deg; }
-  to { rotate: .35deg; }
-}
-
+.farm-background__poster { background: url('/auth-poster-meadow.jpg') center / cover no-repeat; }
+.farm-background__video { object-fit: cover; opacity: 0; transition: opacity .7s ease; }
+.farm-background__video.is-ready { opacity: 1; }
+.farm-background__overlay { background: linear-gradient(110deg, rgba(8,40,24,.38), rgba(8,40,24,.44) 55%, rgba(8,35,22,.4)); }
 @media (prefers-reduced-motion: reduce) {
-.farm-background__photo,
-  .farm-background *,
-  .farm-background *::before,
-  .farm-background *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-@media (max-width: 700px) {
-.farm-background__photo {
-    background-position: 58% center;
-  }
-
-  .farm-background__landscape {
-    width: auto;
-    min-width: 100%;
-    max-width: none;
-    height: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-
-  .farm-background__atmosphere {
-    background:
-      linear-gradient(110deg, rgba(9, 34, 22, .62), rgba(10, 40, 25, .3) 56%, rgba(7, 29, 20, .52)),
-      linear-gradient(0deg, rgba(8, 32, 20, .4), transparent 58%);
-  }
+  .farm-background__video { display: none; transition: none; }
 }
