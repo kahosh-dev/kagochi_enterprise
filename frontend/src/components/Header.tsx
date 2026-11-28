@@ -5,6 +5,7 @@ interface HeaderProps {
   userName?: string;
   activeView?: string;
   onMenuToggle: () => void;
+  isMenuOpen?: boolean;
 }
 
 const VIEW_LABELS: Record<string, string> = {
@@ -28,7 +29,7 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function Header({ farmName, userName, activeView = "home", onMenuToggle }: HeaderProps) {
+function Header({ farmName, userName, activeView = "home", onMenuToggle, isMenuOpen = false }: HeaderProps) {
   return (
     <header className="kf-header">
       {/* ── Mobile left: hamburger ── */}
@@ -37,6 +38,9 @@ function Header({ farmName, userName, activeView = "home", onMenuToggle }: Heade
           className="kf-menu-button"
           onClick={onMenuToggle}
           aria-label="Open navigation menu"
+          aria-haspopup="dialog"
+          aria-expanded={isMenuOpen}
+          aria-controls="kf-side-nav"
         >
           <Menu size={20} strokeWidth={1.5} />
         </button>

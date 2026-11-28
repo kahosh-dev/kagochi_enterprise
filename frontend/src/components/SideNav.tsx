@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   LayoutDashboard,
   BrainCircuit,
@@ -6,6 +6,7 @@ import {
   X,
   Leaf,
 } from "lucide-react";
+import { DRAWER_QUERY, useMediaQuery } from "../utils/useMediaQuery";
 
 interface SideNavProps {
   isOpen: boolean;
@@ -76,6 +77,15 @@ function initials(name: string) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
 export default function SideNav({
   isOpen,
   onClose,
@@ -85,6 +95,70 @@ export default function SideNav({
   userEmail,
   onLogout,
 }: SideNavProps) {
+  const isDrawer = useMediaQuery(DRAWER_QUERY);
+  const drawerOpen = isDrawer && isOpen;
+  const asideRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  // Keep the latest onClose reachable from the long-lived key handlers
+  // without re-registering them on every render.
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Growing the viewport past the drawer breakpoint restores the permanent
+  // column, so the drawer state must not stay "open" behind it.
+  useEffect(() => {
+    if (!isDrawer && isOpen) onCloseRef.current();
+  }, [isDrawer, isOpen]);
+
+  // While the drawer covers the page: Escape closes it, Tab stays inside it,
+  // the page behind cannot scroll, and focus returns to the trigger on close.
+  useEffect(() => {
+    if (!drawerOpen) return;
+
+    const node = asideRef.current;
+    restoreFocusRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus({ preventScroll: true });
+    document.body.classList.add("kf-drawer-lock");
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key !== "Tab" || !node) return;
+
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (element) => element.offsetParent !== null
+      );
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.classList.remove("kf-drawer-lock");
+      restoreFocusRef.current?.focus?.({ preventScroll: true });
+      restoreFocusRef.current = null;
+    };
+  }, [drawerOpen]);
+
   function handleNavigate(id: string) {
     onNavigate(id);
     onClose();
@@ -93,11 +167,20 @@ export default function SideNav({
   return (
     <>
       <div
-        className={`kf-sidebar-backdrop${isOpen ? " is-visible" : ""}`}
+        className={`kf-sidebar-backdrop${drawerOpen ? " is-visible" : ""}`}
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className={`kf-sidebar${isOpen ? " is-open" : ""}`}>
+      <aside
+        id="kf-side-nav"
+        ref={asideRef}
+        className={`kf-sidebar${isOpen ? " is-open" : ""}`}
+        role={isDrawer ? "dialog" : undefined}
+        aria-modal={drawerOpen ? true : undefined}
+        aria-label="Main navigation"
+        aria-hidden={isDrawer && !isOpen ? true : undefined}
+        inert={isDrawer && !isOpen ? true : undefined}
+      >
         <div className="kf-sidebar-head">
           <div className="kf-sidebar-brand">
             <div className="kf-logo-mark">
@@ -108,7 +191,7 @@ export default function SideNav({
               <span>Enterprise System</span>
             </div>
           </div>
-          <button className="kf-sidebar-close" onClick={onClose} aria-label="Close menu">
+          <button ref={closeButtonRef} className="kf-sidebar-close" onClick={onClose} aria-label="Close menu">
             <X size={18} />
           </button>
         </div>

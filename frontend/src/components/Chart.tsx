@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { COLORS, PALETTE } from "../styles/tokens";
 
 export interface ChartPoint {
@@ -14,6 +14,37 @@ function niceMax(value: number): number {
   const normalized = value / magnitude;
   const nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
   return nice * magnitude;
+}
+
+/**
+ * Width of the chart's own container, in pixels.
+ *
+ * The charts draw into a fixed viewBox that is then scaled to 100% width, so
+ * a 720-unit viewBox shrinks to ~0.44x in a 320px phone panel and turns 9.5px
+ * axis labels into 4px smudges. Measuring the container keeps the viewBox at
+ * 1:1, which keeps labels, bars and tap targets at their designed size.
+ *
+ * `useSyncExternalStore` (rather than an effect) keeps the value in sync with
+ * ResizeObserver without setting state inside an effect.
+ */
+function useChartWidth(fallback = 720) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const subscribe = useCallback((onStoreChange: () => void) => {
+    const node = containerRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return () => {};
+    const observer = new ResizeObserver(() => onStoreChange());
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const measured = useSyncExternalStore(
+    subscribe,
+    () => Math.round(containerRef.current?.clientWidth ?? 0) || fallback,
+    () => fallback
+  );
+
+  return { containerRef, width: Math.max(260, Math.min(760, measured)) };
 }
 
 /* =====================================================
@@ -33,12 +64,13 @@ export function LineChart({
   valueSuffix?: string;
   emptyLabel?: string;
 }) {
+  const { containerRef, width } = useChartWidth();
+
   if (data.length === 0) {
     return <div className="kf-chart-empty">{emptyLabel}</div>;
   }
 
-  const width = 720;
-  const pad = { top: 18, right: 14, bottom: 34, left: 46 };
+  const pad = { top: 18, right: 12, bottom: 32, left: width < 420 ? 34 : 46 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
   const maxValue = niceMax(Math.max(...data.map((point) => point.value), 0));
@@ -53,10 +85,11 @@ export function LineChart({
 
   const path = points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
   const area = `${path} L ${points[points.length - 1].x} ${pad.top + innerH} L ${points[0].x} ${pad.top + innerH} Z`;
-  const labelEvery = Math.max(1, Math.ceil(data.length / 6));
+  // One tick per ~90px keeps labels apart on narrow panels.
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(innerW / 90))));
 
   return (
-    <div className="kf-chart">
+    <div className="kf-chart" ref={containerRef}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Trend line chart">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -109,18 +142,19 @@ export function BarChart({
   valueSuffix?: string;
   emptyLabel?: string;
 }) {
+  const { containerRef, width } = useChartWidth();
+
   if (data.length === 0) {
     return <div className="kf-chart-empty">{emptyLabel}</div>;
   }
 
-  const width = 720;
-  const pad = { top: 18, right: 14, bottom: 38, left: 46 };
+  const pad = { top: 18, right: 12, bottom: 34, left: width < 420 ? 34 : 46 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
   const maxValue = niceMax(Math.max(...data.map((point) => point.value), 0));
   const slot = innerW / data.length;
   const barWidth = Math.max(6, Math.min(46, slot * 0.58));
-  const labelEvery = Math.max(1, Math.ceil(data.length / 8));
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(innerW / 90))));
 
   const fillFor = (tone: ChartPoint["tone"]) => {
     if (tone === "red") return COLORS.red;
@@ -130,7 +164,7 @@ export function BarChart({
   };
 
   return (
-    <div className="kf-chart">
+    <div className="kf-chart" ref={containerRef}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Bar chart">
         {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
           const y = pad.top + innerH * (1 - fraction);

@@ -297,7 +297,7 @@ function SurvivorView() {
                   />
                 </div>
               </div>
-              <div className="kf-form-actions">
+              <div className="kf-form-actions kf-form-actions--sticky">
                 <Button variant="ghost" type="button" onClick={() => { setShowForm(false); setFormError(""); setFormWarning(""); }}>
                   Cancel
                 </Button>

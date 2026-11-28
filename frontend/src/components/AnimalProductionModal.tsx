@@ -568,7 +568,7 @@ export default function AnimalProductionModal({
       subtitle={targetSubtitle}
       size="lg"
       footer={
-        <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }}>
+        <div className="kf-modal-footer-actions" style={{ justifyContent: "space-between" }}>
           <span style={{ fontSize: "12.5px", color: "var(--kf-text-muted)" }}>
             Showing {stats.recordCount} record{stats.recordCount === 1 ? "" : "s"} for {period.label}
           </span>
@@ -768,7 +768,7 @@ export default function AnimalProductionModal({
                 : `Record Egg Collection for ${target.batch.breed}`}
             </h4>
 
-            <div className="kf-grid kf-grid--3" style={{ gap: "12px" }}>
+            <div className="kf-form-grid" style={{ gap: "12px" }}>
               <Field label="Production Date" htmlFor="modal-prod-date" required>
                 <input
                   id="modal-prod-date"
@@ -850,7 +850,7 @@ export default function AnimalProductionModal({
               </Field>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "14px" }}>
+            <div className="kf-form-actions">
               <Button
                 variant="ghost"
                 size="sm"

@@ -971,7 +971,7 @@ export default function FeedingView() {
               />
             </Field>
 
-            <div className="kf-form-actions">
+            <div className="kf-form-actions kf-form-actions--sticky">
               {editingId && (
                 <Button variant="secondary" type="button" onClick={resetForm}>
                   Cancel Edit
@@ -988,7 +988,7 @@ export default function FeedingView() {
         {feedTypeBreakdown.length > 0 && (
           <div style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
             gap: "20px",
           }}>
             <Panel title="Usage by Feed Type">

@@ -445,6 +445,7 @@ export default function PoultryView() {
         <Panel
           title={editingId ? "Edit Chicken Batch" : "Add Chickens (Chicks / Broilers / Layers)"}
           subtitle="Age is calculated from hatch date and updates automatically every day."
+          className="kf-panel--form"
         >
           {errorMsg && <ErrorBanner message={errorMsg} />}
           {successMsg && <Notice tone="success">{successMsg}</Notice>}
@@ -515,39 +516,36 @@ export default function PoultryView() {
                 />
               </Field>
 
-     {/* Automatic Age Entry Section */}
-<div className="kf-age-registration">
-  <div className="kf-age-registration__header">
-                  <label style={{ fontSize: 13, fontWeight: 600 }}>Age Registration Method</label>
+              {/* Automatic Age Entry Section */}
+              <div className="kf-age-registration">
+                <div className="kf-age-registration__header">
+                  <span className="kf-label">Age Registration Method</span>
                   <div className="kf-age-registration__actions">
-                    <button
-                      type="button"
-                      className={`kf-btn kf-btn--sm ${ageEntryMode === "date" ? "kf-btn--primary" : "kf-btn--ghost"}`}
-                      onClick={() => {
-                        setAgeEntryMode("date");
-                        setIsHatchDateEstimated(false);
-                      }}
-                    >
-                      <Calendar size={13} style={{ marginRight: 4 }} />
-                      Exact Hatch Date
-                    </button>
-                    <button
-                      type="button"
-                      className={`kf-btn kf-btn--sm ${ageEntryMode === "age" ? "kf-btn--primary" : "kf-btn--ghost"}`}
-                      onClick={() => {
-                        setAgeEntryMode("age");
+                    <Segmented
+                      label="Age registration method"
+                      layout="equal"
+                      value={ageEntryMode}
+                      onChange={(value) => {
+                        const mode = value as "date" | "age";
+                        setAgeEntryMode(mode);
+                        if (mode === "date") {
+                          setIsHatchDateEstimated(false);
+                          return;
+                        }
                         setIsHatchDateEstimated(true);
-                        const est = estimateBirthDateFromAge(
-                          parseFloat(ageVal) || 0,
-                          ageUnit,
-                          dateAdded || getNairobiToday()
+                        setHatchDate(
+                          estimateBirthDateFromAge(
+                            parseFloat(ageVal) || 0,
+                            ageUnit,
+                            dateAdded || getNairobiToday()
+                          )
                         );
-                        setHatchDate(est);
                       }}
-                    >
-                      <Clock size={13} style={{ marginRight: 4 }} />
-                      Age When Registered
-                    </button>
+                      options={[
+                        { value: "date", label: "Exact hatch date", icon: <Calendar size={14} /> },
+                        { value: "age", label: "Age when registered", icon: <Clock size={14} /> },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -645,7 +643,7 @@ export default function PoultryView() {
               />
             </Field>
 
-            <div className="kf-form-actions">
+            <div className="kf-form-actions kf-form-actions--sticky">
               {editingId && (
                 <Button variant="ghost" type="button" onClick={clearForm}>
                   Cancel Edit

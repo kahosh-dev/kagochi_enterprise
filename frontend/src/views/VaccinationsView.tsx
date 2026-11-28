@@ -1002,7 +1002,7 @@ export default function VaccinationsView() {
                 />
               </Field>
             </div>
-            <div className="kf-form-actions">
+            <div className="kf-form-actions kf-form-actions--sticky">
               <Button type="submit" variant="primary" loading={saving}>
                 <span>{saving ? "Saving…" : "Save timetable"}</span>
               </Button>
@@ -1184,7 +1184,7 @@ export default function VaccinationsView() {
               </Field>
             </div>
 
-            <div className="kf-form-actions">
+            <div className="kf-form-actions kf-form-actions--sticky">
               {editingId && (
                 <Button variant="secondary" type="button" onClick={resetVaccinationForm}>
                   Cancel Edit
