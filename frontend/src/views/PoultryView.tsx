@@ -34,12 +34,12 @@ import {
 } from "../components/ui";
 import {
   formatAnimalAge,
-  getPoultryLifeStage,
   estimateBirthDateFromAge,
   compareAgeByDate,
   getNairobiToday,
   getWeeksBetween,
 } from "../utils/age";
+import { computePoultryStage, classifyPoultryType } from "../utils/stageEngine";
 
 const STAGE_OPTIONS = [
   { value: "all", label: "All" },
@@ -132,9 +132,17 @@ export default function PoultryView() {
       legacyAgeWeeks: batch.ageWeeks,
       eventType,
     });
-    const lifeStage = getPoultryLifeStage(batch.hatchDate || ageInfo.weeks, batch.purpose, asOfDate);
+    const stageResult = computePoultryStage(
+      batch.hatchDate || null,
+      batch.purpose,
+      batch.breed,
+      deathOrSale ? (deathOrSale.eventType === "sale" ? "sold" : "deceased") : "active",
+      asOfDate,
+      undefined,
+      batch.currentCount
+    );
 
-    return { ageInfo, lifeStage, deathOrSale };
+    return { ageInfo, stageResult, deathOrSale };
   }
 
   const totalInitial = useMemo(
@@ -329,16 +337,16 @@ export default function PoultryView() {
     setDeleteConfirm({ id, name });
   }
 
-  // Filter and sort poultry
+  // Filter and sort poultry using the Stage Engine
   const filteredPoultry = useMemo(() => {
     const list = poultry.filter((b) => {
       if (filterStage === "all") return true;
-      const { ageInfo } = getBatchAgeInfo(b);
-      const weeks = ageInfo.weeks;
-      if (filterStage === "chicks") return b.stage === "chicks" || (!b.stage && weeks < 8);
-      if (filterStage === "layers") return b.stage === "layers" || /layer/i.test(b.purpose);
-      if (filterStage === "broilers") return b.stage === "broilers" || /broiler/i.test(b.purpose);
-      if (filterStage === "kienyeji") return /kienyeji/i.test(b.breed) || b.stage === "kienyeji";
+      const { stageResult } = getBatchAgeInfo(b);
+      const birdType = classifyPoultryType(b.purpose);
+      if (filterStage === "chicks") return stageResult.stage === "chick" || stageResult.stage === "broiler_starter";
+      if (filterStage === "layers") return birdType === "layer";
+      if (filterStage === "broilers") return birdType === "broiler";
+      if (filterStage === "kienyeji") return birdType === "dual-purpose";
       return true;
     });
 
@@ -699,7 +707,7 @@ export default function PoultryView() {
                 </thead>
                 <tbody>
                   {filteredPoultry.map((b) => {
-                    const { ageInfo, lifeStage } = getBatchAgeInfo(b);
+                    const { ageInfo, stageResult } = getBatchAgeInfo(b);
                     const losses = Math.max(0, b.initialCount - b.currentCount);
                     const lossPct = b.initialCount > 0 ? (losses / b.initialCount) * 100 : 0;
                     const isHighLoss = lossPct >= 5;
@@ -711,18 +719,15 @@ export default function PoultryView() {
                           <div style={{ fontSize: 12, color: "var(--kf-text-muted)" }}>{b.purpose}</div>
                         </td>
                         <td>
-                          <Badge tone={lifeStage.tone}>
-                            {b.stage ? b.stage.charAt(0).toUpperCase() + b.stage.slice(1) : lifeStage.name}
+                          <Badge tone={stageResult.tone}>
+                            {stageResult.stageLabel}
                           </Badge>
                         </td>
                         <td>
                           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                               <strong>{ageInfo.formatted}</strong>
-                              <Badge tone={lifeStage.tone}>{lifeStage.name}</Badge>
-                              {lifeStage.readyForSale && (
-                                <Badge tone="green">Ready for sale</Badge>
-                              )}
+                              <Badge tone={stageResult.tone}>{stageResult.stageLabel}</Badge>
                             </div>
                             {b.isHatchDateEstimated && (
                               <span
@@ -755,14 +760,31 @@ export default function PoultryView() {
                         <td>{b.dateAdded ? b.dateAdded.slice(0, 10) : "—"}</td>
                         <td>
                           <div className="kf-actions-cell">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              icon={<Egg size={13} />}
-                              onClick={() => setProductionBatch(b)}
-                            >
-                              Egg Production
-                            </Button>
+                            {stageResult.canRecordEggs ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={<Egg size={13} />}
+                                onClick={() => setProductionBatch(b)}
+                              >
+                                Egg Production
+                              </Button>
+                            ) : stageResult.canRecordMeat ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setProductionBatch(b)}
+                              >
+                                Meat Production
+                              </Button>
+                            ) : (
+                              <span
+                                title={stageResult.disabledReason}
+                                style={{ fontSize: 12, color: "var(--kf-text-muted)", whiteSpace: "nowrap" }}
+                              >
+                                {stageResult.nextStageInfo || stageResult.disabledReason || "Not eligible"}
+                              </span>
+                            )}
                             <IconButton
                               label="Edit"
                               icon={<Pencil size={16} />}
