@@ -608,7 +608,7 @@ export default function ExpensesView() {
 
             <div style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
               gap: "20px",
             }}>
               {/* Income breakdown */}
@@ -832,7 +832,7 @@ export default function ExpensesView() {
               />
             </Field>
 
-            <div className="kf-form-actions">
+            <div className="kf-form-actions kf-form-actions--sticky">
               {editingId && (
                 <Button variant="secondary" type="button" onClick={resetForm}>
                   Cancel Edit

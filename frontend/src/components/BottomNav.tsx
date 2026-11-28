@@ -4,10 +4,14 @@ interface BottomNavProps {
   activeView: string;
   setActiveView: (view: string) => void;
   onMore: () => void;
+  moreOpen?: boolean;
   overdueVacCount?: number;
 }
 
-function BottomNav({ activeView, setActiveView, onMore, overdueVacCount = 0 }: BottomNavProps) {
+/** Views that live behind the "More" sheet, not in the four main slots. */
+const MORE_VIEWS = ["production", "feeding", "expenses", "survivors", "mortality", "performance", "admin"];
+
+function BottomNav({ activeView, setActiveView, onMore, moreOpen = false, overdueVacCount = 0 }: BottomNavProps) {
   return (
     <div className="kf-bottom-nav" role="navigation" aria-label="Primary">
       <button
@@ -83,8 +87,11 @@ function BottomNav({ activeView, setActiveView, onMore, overdueVacCount = 0 }: B
 
       <button
         type="button"
+        className={MORE_VIEWS.includes(activeView) || moreOpen ? "is-active" : ""}
         onClick={onMore}
         aria-label="More options"
+        aria-haspopup="dialog"
+        aria-expanded={moreOpen}
       >
         <Menu size={20} strokeWidth={1.5} />
         <span>More</span>

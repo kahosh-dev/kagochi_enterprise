@@ -1,0 +1,1310 @@
+/* =====================================================
+   KAGOCHI FARM ENTERPRISE — RESPONSIVE FOUNDATION
+   -----------------------------------------------------
+   Loaded LAST (after tokens.css, index.css and the page
+   stylesheets) so it is the authority for base layout,
+   spacing, safe areas and touch ergonomics.
+
+   Style rules for this file:
+   · Mobile-first. Base rules target phones, min-width
+     queries adapt upwards (mirror of the legacy max-width
+     queries still present in design.css).
+   · Breakpoints live in tokens.css (--kf-bp-*) and are
+     written literally here: 480 / 640 / 768 / 1024 / 1280.
+   · No new colours, fonts or component styles — layout only.
+   · Overrides that must beat a legacy `!important` are
+     marked "CASCADE" and explained.
+   ===================================================== */
+
+/* =====================================================
+   1. RESET & BASE RULES
+   ===================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  max-width: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body,
+#root {
+  max-width: 100%;
+}
+
+/* Full-height shells use dvh so they match the visible
+   viewport while mobile browser chrome / the keyboard is open.
+   The vh declaration is the fallback for older browsers. */
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+#root,
+#root > div {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.kf-app,
+.kf-content {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.kf-auth-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.pub-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.pub-hero {
+  min-height: auto;
+  min-height: 100svh;
+}
+
+/* Media may never push the layout wider than its container. */
+img,
+svg,
+canvas,
+video,
+iframe {
+  max-width: 100%;
+}
+
+img,
+video {
+  height: auto;
+}
+
+/* Long words, URLs and pasted notes wrap instead of overflowing.
+   `break-word` only breaks when the word would not fit, so normal
+   words and numbers are untouched. */
+.kf-page,
+.kf-auth-page,
+.pub-root,
+.kf-modal-body {
+  overflow-wrap: break-word;
+}
+
+.kf-advice-card,
+.chat-empty-state {
+  overflow-wrap: anywhere;
+}
+
+/* Flex/grid children must be allowed to shrink below their
+   intrinsic width — otherwise long labels force the layout wider. */
+.kf-header-left,
+.kf-header-right,
+.kf-header-brand,
+.kf-page-header > *,
+.kf-page-header-copy,
+.kf-page-actions,
+.kf-panel-header > *,
+.kf-panel-actions,
+.kf-form-actions,
+.kf-row > *,
+.kf-stack > *,
+.kf-grid > *,
+.kf-form-grid > *,
+.kf-form-grid--2 > *,
+.kf-filter-row > *,
+.kf-keyvalue > *,
+.kf-bar-row > *,
+.kf-record-head > *,
+.kf-modal-header > *,
+.kf-modal-footer > *,
+.chat-header-left,
+.chat-period-chips,
+.chat-message,
+.msg-bubble,
+.kf-actions-cell {
+  min-width: 0;
+}
+
+/* Taps act immediately and never trigger hover-only states being
+   stuck on touch devices. */
+button,
+a,
+select,
+summary,
+[role="tab"],
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Hover feedback has a keyboard equivalent. The colour/outline
+   pairs mirror the :hover rules already defined in the design system. */
+.kf-btn:focus-visible,
+.kf-icon-btn:focus-visible,
+.kf-segment:focus-visible,
+.kf-nav-item:focus-visible,
+.kf-bottom-nav button:focus-visible,
+.kf-stat--interactive:focus-visible {
+  outline: 2px solid var(--kf-action);
+  outline-offset: 2px;
+}
+
+.kf-nav-item:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.kf-stat--interactive:focus-visible {
+  border-color: var(--kf-border-strong);
+  box-shadow: var(--kf-shadow-sm);
+}
+
+/* =====================================================
+   2. APP SHELL: HEADER, CONTENT, PAGE PADDING
+   ===================================================== */
+
+.kf-header {
+  /* --kf-header-height already includes --kf-safe-top */
+  height: var(--kf-header-height);
+  padding-top: var(--kf-safe-top);
+  padding-left: max(12px, var(--kf-safe-left));
+  padding-right: max(12px, var(--kf-safe-right));
+}
+
+@media (min-width: 640px) {
+  .kf-header {
+    padding-left: max(16px, var(--kf-safe-left));
+    padding-right: max(16px, var(--kf-safe-right));
+  }
+}
+
+/* Matches the original 24px header gutter on tablet and desktop. */
+@media (min-width: 768px) {
+  .kf-header {
+    padding-left: max(24px, var(--kf-safe-left));
+    padding-right: max(24px, var(--kf-safe-right));
+  }
+}
+
+/* The brand name truncates instead of pushing the bell / avatar
+   off-screen on narrow phones. */
+@media (max-width: 1023px) {
+  .kf-header-left {
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .kf-header-right {
+    flex: 0 0 auto;
+  }
+
+  .kf-header-brand {
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .kf-header-brand-name {
+    min-width: 0;
+  }
+}
+
+.kf-content {
+  padding-top: var(--kf-header-height);
+}
+
+/* The bottom navigation is fixed; .kf-page reserves its height
+   (plus the home-indicator inset) so content is never hidden. */
+.kf-page {
+  width: 100%;
+  max-width: 1380px;
+  margin-inline: auto;
+  padding: var(--kf-page-pad-y) var(--kf-page-pad-x) var(--kf-bottom-nav-clearance);
+  min-height: calc(100vh - var(--kf-header-height));
+  min-height: calc(100dvh - var(--kf-header-height));
+  text-align: left;
+}
+
+@media (min-width: 480px) {
+  :root {
+    --kf-page-pad-x: 18px;
+  }
+}
+
+@media (min-width: 640px) {
+  :root {
+    --kf-page-pad-x: 20px;
+    --kf-page-pad-y: 20px;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --kf-page-pad-x: 24px;
+    --kf-page-pad-y: 22px;
+  }
+}
+
+/* Desktop values intentionally match the original design
+   (32px sides, 28px top, 56px bottom) — no visual change. */
+@media (min-width: 1024px) {
+  :root {
+    --kf-page-pad-x: 32px;
+    --kf-page-pad-y: 28px;
+  }
+
+  .kf-content {
+    padding-bottom: 0;
+  }
+
+  .kf-page {
+    padding-bottom: 56px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --kf-page-pad-x: 32px;
+  }
+}
+
+/* =====================================================
+   3. BOTTOM NAVIGATION & SAFE AREAS
+   ===================================================== */
+
+/* Above the tablet breakpoint the nav is hidden and the page
+   keeps its own bottom padding, so remove the reserved gap. */
+@media (max-width: 1023px) {
+  .kf-content {
+    padding-bottom: 0;
+  }
+
+  .kf-bottom-nav {
+    bottom: max(var(--kf-bottom-nav-gap), var(--kf-safe-bottom));
+    padding-left: max(4px, var(--kf-safe-left));
+    padding-right: max(4px, var(--kf-safe-right));
+  }
+}
+
+/* Full-bleed variant: the home indicator must not sit on the labels. */
+@media (max-width: 639px) {
+  .kf-bottom-nav {
+    bottom: 0;
+    padding-bottom: calc(5px + var(--kf-safe-bottom));
+  }
+}
+
+/* =====================================================
+   4. TYPOGRAPHY & FORM CONTROL SIZING
+   ===================================================== */
+
+/* iOS Safari zooms the whole page when a focused control has a
+   font-size below 16px. CASCADE: this must beat component rules and
+   inline font sizes (e.g. the date-range filter) up to tablet width. */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: var(--kf-input-font-size) !important;
+  }
+
+  .kf-app input:not([type="checkbox"]):not([type="radio"]),
+  .kf-app select,
+  .kf-app textarea,
+  .kf-auth-page input:not([type="checkbox"]):not([type="radio"]),
+  .kf-auth-page select,
+  .kf-auth-page textarea {
+    min-height: var(--kf-control-height);
+  }
+}
+
+/* =====================================================
+   5. TOUCH TARGETS (mobile & tablet only — desktop unchanged)
+   ===================================================== */
+
+@media (max-width: 1023px) {
+  .kf-btn,
+  .kf-btn--sm,
+  .kf-segment,
+  .kf-chip,
+  .kf-auth-back,
+  .period-btn,
+  .suggested-chip,
+  .daily-tab-btn,
+  .modal-close-btn {
+    min-height: var(--kf-tap-min);
+  }
+
+  .kf-btn--sm {
+    padding-block: 8px;
+  }
+
+  .kf-icon-btn,
+  .kf-header-icon-button,
+  .kf-menu-button,
+  .kf-sidebar-close,
+  .btn-chat-send,
+  .btn-chat-clear,
+  .modal-close-btn {
+    min-width: var(--kf-tap-min);
+    min-height: var(--kf-tap-min);
+  }
+
+  /* Date-period pills are styled inline; only their height is lifted
+     to the 44px touch minimum. */
+  .kf-date-filter-card button {
+    min-height: var(--kf-tap-min);
+  }
+
+  /* Searchable-select trigger and .kf-input controls share one height. */
+  .kf-input {
+    min-height: var(--kf-control-height);
+  }
+
+  /* Chips and segments need a little breathing room between taps. */
+  .kf-filter-row,
+  .kf-panel-actions,
+  .kf-form-actions,
+  .kf-page-actions {
+    gap: 10px;
+  }
+}
+
+/* =====================================================
+   6. SHARED GRIDS — mobile-first replacement for the
+      duplicated/contradictory grid rules in design.css
+   ===================================================== */
+
+.kf-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Stat / summary cards: two per row on phones, more from tablet up.
+   CASCADE: supersedes the legacy `1fr !important` rules that forced a
+   single column on phones. */
+.kf-grid--stats,
+.kf-stat-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 359px) {
+  .kf-grid--stats,
+  .kf-stat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) {
+  .kf-grid--stats,
+  .kf-stat-grid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Content grids */
+.kf-grid--2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kf-grid--3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kf-grid--main-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .kf-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .kf-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Desktop layouts restored to the original proportions (the legacy
+   safety layer had flattened every grid to two equal columns). */
+@media (min-width: 1024px) {
+  .kf-grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kf-grid--main-side {
+    grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+  }
+}
+
+/* =====================================================
+   7. FORM GRID (single implementation for every form)
+   ===================================================== */
+
+.kf-form-grid,
+.kf-form-grid--2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.kf-form-grid > *,
+.kf-form-grid--2 > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.kf-field--full,
+.kf-field--span2 {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .kf-form-grid,
+  .kf-form-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Only forms explicitly opted in get three columns on desktop. */
+@media (min-width: 1024px) {
+  .kf-form-grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Phone action rows: primary action first, full-width stacked buttons. */
+@media (max-width: 639px) {
+  .kf-form-actions,
+  .kf-page-actions {
+    width: 100%;
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .kf-form-actions .kf-btn,
+  .kf-page-actions .kf-btn {
+    /* Legacy rules set `flex: 1 1 130px`; in a column that would mean a
+       130px-tall button, so reset the basis explicitly. */
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* =====================================================
+   7b. FIELDS, SELECTS & SEGMENTED CONTROLS
+   ===================================================== */
+
+.kf-field {
+  min-width: 0;
+}
+
+.kf-field--full {
+  grid-column: 1 / -1;
+}
+
+/* Labels wrap as normal text (never one word or character per line)
+   and the required marker stays inline with the label. */
+.kf-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 6px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.kf-label-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.kf-required {
+  flex: 0 0 auto;
+}
+
+.kf-field-hint,
+.kf-field-error {
+  margin-top: 6px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.kf-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Selects are full width and reserve room for the arrow drawn by the
+   design system, so the selected value is never hidden behind it. */
+.kf-app select,
+.kf-auth-page select,
+.kf-input select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.kf-app select option,
+.kf-auth-page select option {
+  background: var(--kf-white);
+  color: var(--kf-text);
+}
+
+/* `select.kf-input` used to lose the arrow: the .kf-input shorthand
+   reset the padding and background that .kf-app select draws it with.
+   Restore both so the value is readable and the cue stays visible. */
+select.kf-input {
+  appearance: none;
+  padding-right: 34px;
+  text-align: left;
+  background-image: linear-gradient(45deg, transparent 50%, var(--kf-muted) 50%),
+    linear-gradient(135deg, var(--kf-muted) 50%, transparent 50%);
+  background-position: calc(100% - 19px) 50%, calc(100% - 14px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* Native controls used without the kf-input class (poultry / cattle
+   forms) still fill their field and can never push the grid wider. */
+.kf-form-grid input,
+.kf-form-grid select,
+.kf-form-grid textarea,
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.form-field {
+  min-width: 0;
+}
+
+.kf-form {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .form-field > label {
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  .form-field input,
+  .form-field select,
+  .form-field textarea {
+    min-height: var(--kf-control-height);
+  }
+}
+
+/* ── Segmented controls: wrap instead of clipping ── */
+@media (max-width: 767px) {
+  .kf-segmented {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    width: 100%;
+  }
+
+  .kf-segment {
+    flex: 1 1 auto;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .kf-segmented--equal {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kf-segmented--equal .kf-segment {
+    width: 100%;
+  }
+
+  @media (max-width: 359px) {
+    .kf-segmented--equal {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* Tab/filter groups in a panel header get the full row so they can
+     wrap — the legacy `flex-shrink: 0` made them overflow instead. */
+  .kf-panel-actions,
+  .kf-page-actions {
+    width: 100%;
+    flex-shrink: 1;
+  }
+
+  .kf-panel-actions .kf-segmented,
+  .kf-page-actions .kf-segmented {
+    width: 100%;
+  }
+}
+
+/* The five legacy quick-entry tabs in the daily record modal scroll
+   sideways rather than squeezing their labels. */
+@media (max-width: 480px) {
+  .daily-tabs-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .daily-tab-btn {
+    flex: 0 0 auto;
+    min-width: 66px;
+  }
+}
+
+/* ── Sticky action bar for long forms (phones only) ── */
+@media (max-width: 767px) {
+  /* `overflow: hidden` would turn the panel into the sticky scroll
+     container and pin the bar in place. Form panels carry no
+     edge-to-edge decoration, so they can safely let the bar stick. */
+  .kf-panel--form,
+  .kf-panel:has(.kf-form-actions--sticky) {
+    overflow: visible;
+  }
+
+  .kf-form-actions--sticky {
+    position: sticky;
+    z-index: 30;
+    bottom: calc(
+      var(--kf-bottom-nav-height) + var(--kf-bottom-nav-gap) + var(--kf-safe-bottom) + 8px
+    );
+    margin-top: 16px;
+    padding: 10px;
+    border: 1px solid var(--kf-border);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 10px 28px rgba(18, 59, 40, 0.14);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
+
+/* Footer action rows used by modals and drawers (shared by the
+   production, feeding, expenses and vaccination dialogs). */
+.kf-modal-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.kf-modal-footer-actions > * {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .kf-modal-footer-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .kf-modal-footer-actions .kf-btn,
+  .kf-modal-footer-actions > * {
+    width: 100%;
+  }
+}
+
+/* =====================================================
+   8. MODALS — never taller than the visible viewport
+   ===================================================== */
+
+.kf-modal {
+  max-height: min(90vh, 820px);
+  max-height: min(90dvh, 820px);
+}
+
+@media (max-width: 767px) {
+  .kf-modal,
+  .kf-modal--sm,
+  .kf-modal--md,
+  .kf-modal--lg {
+    max-height: min(92vh, 900px);
+    max-height: min(92dvh, 900px);
+  }
+
+  .kf-modal-footer {
+    padding-bottom: calc(14px + var(--kf-safe-bottom));
+  }
+}
+
+/* =====================================================
+   9. SHELL: DRAWER, BOTTOM NAV & MORE SHEET
+   ===================================================== */
+
+/* The page behind the open drawer cannot scroll (set by SideNav while
+   the drawer is open and removed when it closes). */
+body.kf-drawer-lock {
+  overflow: hidden;
+}
+
+@media (max-width: 1023px) {
+  /* design.css declares `height: 100dvh` then `height: 100vh`, so the
+     larger viewport wins on phones. Keep the visible height instead —
+     `top: 0; bottom: 0` already anchors the drawer. */
+  .kf-sidebar {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+}
+
+.kf-sidebar-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Keyboard focus stays visible on the dark drawer. */
+.kf-sidebar .kf-nav-item:focus-visible,
+.kf-sidebar .kf-signout:focus-visible,
+.kf-sidebar .kf-sidebar-close:focus-visible,
+.kf-sidebar .kf-sidebar-user:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.72);
+  outline-offset: 2px;
+}
+
+/* Bottom-nav labels ellipsize rather than widening the bar at 320px or
+   with large system text. `:last-child` is always the label — the vaccine
+   button's first span wraps the icon and its badge must not be clipped. */
+.kf-bottom-nav button > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── "More" sheet ── */
+.kf-more-sheet-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .kf-more-sheet-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kf-more-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--kf-border);
+  border-radius: 13px;
+  background: var(--kf-white);
+  color: var(--kf-text);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .kf-more-sheet-item:hover {
+    background: var(--kf-cream-2);
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.kf-more-sheet-item:focus-visible {
+  outline: 2px solid var(--kf-action);
+  outline-offset: 2px;
+}
+
+.kf-more-sheet-item.is-active {
+  border-color: var(--kf-action);
+  background: var(--kf-action-soft);
+}
+
+.kf-more-sheet-icon {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--kf-cream-2);
+  color: var(--kf-forest);
+}
+
+.kf-more-sheet-item.is-active .kf-more-sheet-icon {
+  background: var(--kf-white);
+  color: var(--kf-action);
+}
+
+.kf-more-sheet-copy {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kf-more-sheet-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--kf-text);
+}
+
+.kf-more-sheet-copy > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--kf-muted);
+}
+
+.kf-more-sheet-chevron {
+  flex: 0 0 auto;
+  color: var(--kf-muted-2);
+}
+
+/* Grabber + a shorter sheet so the page behind stays visible. */
+.kf-modal--sheet::before {
+  content: "";
+  flex: 0 0 auto;
+  align-self: center;
+  width: 44px;
+  height: 4px;
+  margin: 8px 0 0;
+  border-radius: 999px;
+  background: var(--kf-border-strong);
+}
+
+@media (max-width: 767px) {
+  .kf-modal--sheet {
+    max-height: min(85vh, 720px);
+    max-height: min(85dvh, 720px);
+  }
+
+  .kf-modal--sheet .kf-modal-header {
+    padding-top: 12px;
+  }
+
+  .kf-modal--sheet .kf-modal-body {
+    padding-top: 12px;
+  }
+}
+
+/* Bottom-nav labels are the smallest text in the app; 11px keeps them
+   legible on phones while ellipsis above stops any overflow at 320px. */
+@media (max-width: 639px) {
+  .kf-bottom-nav button {
+    font-size: 11px;
+    letter-spacing: 0;
+    gap: 2px;
+  }
+}
+
+/* =====================================================
+   10. TABLES, CHARTS & FARM ASSISTANT (content level)
+   ===================================================== */
+
+/* ── Tables ──────────────────────────────────────────
+   Every table already sits in a `.kf-table-wrap` scroller, so the table
+   scrolls inside its panel and the page never does. On phones the first
+   column stays put so row labels remain readable while you swipe. */
+.kf-table-wrap {
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--kf-border-strong) transparent;
+}
+
+@media (max-width: 767px) {
+  .kf-table-wrap {
+    /* Scroll shadows: the two opaque gradients scroll *with* the content
+       and hide the shadows once that edge is reached, so the cue only
+       appears when there is more table to see. */
+    background:
+      linear-gradient(to right, var(--kf-white) 40%, rgba(255, 255, 255, 0)) left center,
+      linear-gradient(to left, var(--kf-white) 40%, rgba(255, 255, 255, 0)) right center,
+      radial-gradient(farthest-side at 0% 50%, rgba(18, 59, 40, 0.16), rgba(18, 59, 40, 0)) left center,
+      radial-gradient(farthest-side at 100% 50%, rgba(18, 59, 40, 0.16), rgba(18, 59, 40, 0)) right center;
+    background-repeat: no-repeat;
+    background-size: 36px 100%, 36px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+
+  .kf-table thead th:first-child,
+  .kf-table tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--kf-white);
+    /* WebKit drops sticky-cell backgrounds with `border-collapse: collapse`
+       unless the paint area is clipped to the padding box. */
+    background-clip: padding-box;
+    box-shadow: 1px 0 0 var(--kf-border);
+  }
+
+  .kf-table thead th:first-child {
+    z-index: 3;
+    background: #f5f6f1;
+    background-clip: padding-box;
+  }
+
+  .kf-table tbody tr:hover td:first-child {
+    background: #fbfcf8;
+  }
+
+  .kf-table thead th,
+  .kf-table tbody td {
+    padding: 10px 12px;
+  }
+}
+
+/* ── Charts ──────────────────────────────────────────
+   The SVG charts measure their own container (components/Chart.tsx), so
+   axis text keeps its designed size; only the smallest labels grow a touch. */
+@media (max-width: 767px) {
+  .kf-chart-axis {
+    font-size: 10.5px;
+  }
+
+  .kf-chart-card {
+    min-width: 0;
+  }
+
+  /* Recharts legend wraps under the plot without pushing it wide. */
+  .recharts-default-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 10px;
+    padding-inline: 4px;
+  }
+
+  .recharts-legend-item {
+    margin-inline: 4px !important;
+  }
+}
+
+/* ── Farm Assistant ──────────────────────────────────
+   The composer sits in the page flow, so the phone keyboard reveals it;
+   the message list shrinks with the visual viewport instead of pushing the
+   input under the keyboard or the bottom navigation. */
+@media (max-width: 767px) {
+  .chat-header-bar {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .chat-period-chips {
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .period-btn {
+    min-height: 36px;
+  }
+
+  .suggested-questions-row {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .chat-messages-scroll {
+    height: auto;
+    min-height: 200px;
+    max-height: min(52vh, 360px);
+    max-height: min(52dvh, 360px);
+    max-height: min(calc(var(--kf-vvh, 100dvh) - 300px), 360px);
+    padding: 14px 12px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chat-message {
+    max-width: 92%;
+  }
+
+  .msg-bubble {
+    padding: 9px 12px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .chat-empty-state {
+    height: auto;
+    min-height: 180px;
+  }
+
+  .chat-input-row {
+    padding: 10px 12px calc(10px + var(--kf-safe-bottom));
+    gap: 6px;
+  }
+
+  .chat-text-input {
+    min-width: 0;
+  }
+
+  .btn-chat-send,
+  .btn-chat-clear {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* =====================================================
+   11. PAGE PASS — LANDING, AUTH & DASHBOARD
+   ===================================================== */
+
+/* ── Landing: fixed navbar ─────────────────────────── */
+.pub-nav {
+  height: calc(72px + var(--kf-safe-top));
+  padding-top: var(--kf-safe-top);
+}
+
+.pub-nav-inner {
+  /* 24px is the design's gutter; the inset only matters on notched phones. */
+  padding-left: max(24px, var(--kf-safe-left));
+  padding-right: max(24px, var(--kf-safe-right));
+  gap: 14px;
+}
+
+/* The dropdown starts below the taller, inset-aware navbar and scrolls
+   internally instead of running past the bottom of a short screen. */
+.pub-mobile-menu {
+  top: calc(72px + var(--kf-safe-top));
+  max-height: calc(100dvh - 72px - var(--kf-safe-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(12px + var(--kf-safe-bottom));
+}
+
+@media (max-width: 640px) {
+  .pub-nav-inner {
+    padding-left: max(12px, var(--kf-safe-left));
+    padding-right: max(12px, var(--kf-safe-right));
+    gap: 8px;
+  }
+
+  /* Brand text truncates instead of widening the bar. */
+  .pub-nav-brand,
+  .pub-nav-title {
+    min-width: 0;
+  }
+
+  .pub-nav-title {
+    overflow: hidden;
+  }
+
+  .pub-nav-title strong,
+  .pub-nav-title small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ── Landing: hero ─────────────────────────────────── */
+@media (max-width: 1023px) {
+  .pub-hero-content {
+    padding: clamp(104px, 20vh, 200px) 24px clamp(64px, 12vh, 120px);
+  }
+}
+
+@media (max-width: 640px) {
+  .pub-hero-content {
+    padding: calc(92px + var(--kf-safe-top)) 16px 72px;
+  }
+
+  .pub-hero-h1 {
+    font-size: clamp(1.9rem, 7.4vw, 2.6rem);
+    line-height: 1.2;
+  }
+
+  .pub-hero-eyebrow {
+    padding: 5px 12px;
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    margin-bottom: 20px;
+  }
+
+  .pub-hero-sub {
+    font-size: 1.02rem;
+  }
+
+  .pub-hero-desc {
+    font-size: 0.95rem;
+    margin-bottom: 28px;
+  }
+
+  /* Stacked, full-width calls to action on phones. */
+  .pub-hero-btns {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pub-btn-primary,
+  .pub-btn-outline {
+    width: 100%;
+    justify-content: center;
+    min-height: 48px;
+  }
+}
+
+/* ── Landing: sections, cards, imagery ─────────────── */
+@media (max-width: 1024px) {
+  /* "Centre the incomplete last row" only makes sense at 4 columns. */
+  .pub-feature-card:nth-last-child(3):nth-child(4n + 1) {
+    grid-column-start: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .pub-highlights {
+    padding: 40px 16px;
+  }
+
+  .pub-highlights-inner {
+    gap: 16px;
+  }
+
+  .pub-highlight-card {
+    min-height: 240px;
+    padding: 24px;
+  }
+
+  .pub-features-header-strip {
+    padding: 56px 16px 40px;
+  }
+
+  .pub-features-grid-wrap {
+    padding: 36px 16px 56px;
+    gap: 16px;
+  }
+
+  /* One column: keep the photo in proportion instead of a fixed 180px band. */
+  .pub-feature-img-wrap {
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+
+  .pub-gallery-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+  }
+
+  .pub-gallery-item {
+    aspect-ratio: 4 / 3;
+  }
+
+  .pub-footer {
+    padding: 44px max(16px, var(--kf-safe-left)) calc(32px + var(--kf-safe-bottom));
+  }
+
+  .pub-footer-link {
+    min-height: var(--kf-tap-min);
+  }
+
+  .pub-footer-login,
+  .pub-mobile-login,
+  .pub-mobile-get-started {
+    min-height: var(--kf-tap-min);
+  }
+}
+
+/* ── Auth: the eye toggle keeps a 44px target inside the field ── */
+@media (max-width: 1023px) {
+  .kf-auth-card .kf-pw-wrap > .kf-pw-toggle {
+    top: 1px;
+    right: 1px;
+    width: var(--kf-tap-min);
+    height: var(--kf-tap-min);
+    border-radius: 9px;
+  }
+
+  .kf-input--pw {
+    padding-right: 54px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Compact brand header: let the kicker wrap rather than push the bar wide. */
+  .kf-auth-kicker {
+    white-space: normal;
+    max-width: 100%;
+  }
+
+  .kf-auth-showcase-top {
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .kf-auth-page {
+    padding: 10px max(10px, var(--kf-safe-left)) calc(20px + var(--kf-safe-bottom));
+  }
+
+  .kf-auth-showcase {
+    padding: 12px 14px;
+    min-height: 60px;
+  }
+
+  /* At 320px the duplicate tagline cannot fit beside the brand. */
+  .kf-auth-kicker {
+    display: none;
+  }
+
+  .kf-auth-card {
+    padding: 18px 14px 24px;
+  }
+
+  .kf-auth-title {
+    font-size: 20px;
+  }
+
+  .kf-auth-submit,
+  .kf-google-fallback,
+  .kf-auth-switch-btn {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+/* ── Dashboard: long stat cards take the whole row on small phones ── */
+@media (max-width: 479px) {
+  .kf-grid--stats > .kf-stat--image-right,
+  .kf-stat-grid > .kf-stat--image-right,
+  .kf-grid--2 > .kf-stat--image-right,
+  .kf-grid--3 > .kf-stat--image-right {
+    grid-column: 1 / -1;
+  }
+}

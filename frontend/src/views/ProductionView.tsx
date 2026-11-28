@@ -1150,7 +1150,7 @@ export default function ProductionView() {
         subtitle="Associate production with an individual cattle animal or a poultry batch."
         size="md"
         footer={
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", width: "100%" }}>
+          <div className="kf-modal-footer-actions">
             <Button
               variant="ghost"
               onClick={() => {
@@ -1171,7 +1171,7 @@ export default function ProductionView() {
         }
       >
         <form onSubmit={handleSaveGeneralRecord} className="kf-stack--sm">
-          <div className="kf-grid kf-grid--2">
+          <div className="kf-form-grid">
             <Field label="Animal Enterprise" htmlFor="gen-animal-type" required>
               <select
                 id="gen-animal-type"
@@ -1238,7 +1238,7 @@ export default function ProductionView() {
             </Field>
           </div>
 
-          <div className="kf-grid kf-grid--2">
+          <div className="kf-form-grid">
             <Field label="Production Date" htmlFor="gen-date" required>
               <input
                 id="gen-date"
@@ -1268,7 +1268,7 @@ export default function ProductionView() {
             </Field>
           </div>
 
-          <div className="kf-grid kf-grid--2">
+          <div className="kf-form-grid">
             <Field label="Unit" htmlFor="gen-unit">
               {formType === "milk" ? (
                 <input id="gen-unit" type="text" value="litres" disabled />
@@ -1298,7 +1298,7 @@ export default function ProductionView() {
             </Field>
           </div>
 
-          <div className="kf-grid kf-grid--2">
+          <div className="kf-form-grid">
             <Field label="Selling Price (KES, if sold)" htmlFor="gen-price">
               <input
                 id="gen-price"

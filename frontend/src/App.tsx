@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -14,6 +14,7 @@ import PublicWebsite from "./views/PublicWebsite";
 import Header from "./components/Header";
 import SideNav from "./components/SideNav";
 import BottomNav from "./components/BottomNav";
+import MoreSheet from "./components/MoreSheet";
 import HomeView from "./views/HomeView";
 import PoultryView from "./views/PoultryView";
 import LivestockView from "./views/LivestockView";
@@ -107,7 +108,59 @@ function App() {
   const [loadingFarmData, setLoadingFarmData] = useState(false);
   const [overdueVacCount, setOverdueVacCount] = useState(0);
   const [sideNavOpen, setSideNavOpen] = useState(false);
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [publicView, setPublicView] = useState<'home' | 'about' | 'features' | 'how-it-works' | 'founder' | 'login'>('home');
+
+  /* =====================================================
+     SHELL: DRAWER + MORE SHEET
+     -----------------------------------------------------
+     On phones the sidebar is an overlay, so opening it adds one
+     history entry: the hardware/browser back button then closes the
+     drawer instead of leaving the app. Closing it explicitly consumes
+     that same entry so the stack never grows.
+     ===================================================== */
+
+  const openSideNav = useCallback(() => {
+    setSideNavOpen(true);
+    if (!window.history.state?.kfDrawer) {
+      window.history.pushState({ kfDrawer: true }, "");
+    }
+  }, []);
+
+  const closeSideNav = useCallback(() => {
+    setSideNavOpen(false);
+    if (window.history.state?.kfDrawer) {
+      window.history.back();
+    }
+  }, []);
+
+  useEffect(() => {
+    function handlePopState() {
+      setSideNavOpen(false);
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  /* Publish the *visible* viewport height so layouts can shrink when the
+     on-screen keyboard opens (dvh does not follow the keyboard on iOS).
+     Consumed by `.chat-messages-scroll` in foundation.css. */
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty("--kf-vvh", `${Math.round(viewport.height)}px`);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      root.style.removeProperty("--kf-vvh");
+    };
+  }, []);
 
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const authApiUrl = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://kagochi-enterprise.onrender.com" : "http://localhost:3001")).replace(/\/+$/, "");
@@ -537,12 +590,13 @@ function App() {
           farmName="Kagochi Farm Enterprise"
           userName={user.name}
           activeView={activeView}
-          onMenuToggle={() => setSideNavOpen(true)}
+          onMenuToggle={openSideNav}
+          isMenuOpen={sideNavOpen}
         />
 
         <SideNav
           isOpen={sideNavOpen}
-          onClose={() => setSideNavOpen(false)}
+          onClose={closeSideNav}
           activeView={activeView}
           onNavigate={setActiveView}
           userName={user.name}
@@ -586,8 +640,17 @@ function App() {
         <BottomNav
           activeView={activeView}
           setActiveView={setActiveView}
-          onMore={() => setSideNavOpen(true)}
+          onMore={() => setMoreSheetOpen(true)}
+          moreOpen={moreSheetOpen}
           overdueVacCount={overdueVacCount}
+        />
+
+        <MoreSheet
+          open={moreSheetOpen}
+          onClose={() => setMoreSheetOpen(false)}
+          activeView={activeView}
+          onNavigate={setActiveView}
+          onLogout={handleLogout}
         />
       </div>
     </PeriodProvider>

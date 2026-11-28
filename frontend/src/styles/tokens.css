@@ -64,10 +64,43 @@
   --kf-shadow-sm:     0 4px 14px rgba(26, 61, 43, 0.08);
   --kf-shadow-md:     0 12px 32px rgba(26, 61, 43, 0.12);
 
-  /* ── Layout ── */
+  /* ── Layout ──
+     --kf-header-height includes the top safe-area inset (notch / status bar).
+     It is used by .kf-header, .kf-content and .kf-page, so all three stay in
+     sync when the inset is present and stay at 60px everywhere else. */
   --kf-sidebar-width:      240px;
-  --kf-header-height:      60px;
+  --kf-header-height:      calc(60px + var(--kf-safe-top));
   --kf-bottom-nav-height:  68px;
+
+  /* ── Breakpoints (single source of truth) ──
+     Media queries must repeat these values literally (CSS custom properties
+     cannot be used inside @media). Keep this list and the queries in
+     foundation.css in sync — no other file should introduce new breakpoints. */
+  --kf-bp-sm:              480px;   /* large phones            */
+  --kf-bp-md:              640px;   /* 2-column forms          */
+  --kf-bp-lg:              768px;   /* tablets                 */
+  --kf-bp-xl:             1024px;   /* desktop / sidebar       */
+  --kf-bp-2xl:            1280px;   /* wide desktop            */
+
+  /* ── Safe areas (dynamic island / notch / home indicator) ── */
+  --kf-safe-top:           env(safe-area-inset-top, 0px);
+  --kf-safe-right:         env(safe-area-inset-right, 0px);
+  --kf-safe-bottom:        env(safe-area-inset-bottom, 0px);
+  --kf-safe-left:          env(safe-area-inset-left, 0px);
+
+  /* ── Fluid page spacing (phablet-first, grows on tablet/desktop) ── */
+  --kf-page-pad-x:         16px;
+  --kf-page-pad-y:         16px;
+
+  /* ── Touch ergonomics ── */
+  --kf-tap-min:            44px;
+  --kf-control-height:     46px;
+  --kf-input-font-size:    16px;    /* prevents iOS focus zoom */
+
+  /* ── Space reserved at the bottom of page content for the floating nav ── */
+  --kf-bottom-nav-gap:     8px;
+  --kf-bottom-nav-clearance:
+    calc(var(--kf-bottom-nav-height) + var(--kf-bottom-nav-gap) + var(--kf-safe-bottom) + 20px);
 
   /* ── Typography ── */
   --kf-font: Inter, "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;

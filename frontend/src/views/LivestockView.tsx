@@ -476,6 +476,7 @@ export default function LivestockView() {
         <Panel
           title={editingId ? "Edit Cattle Record" : "Add Cattle / Calf / Heifer"}
           subtitle="Age is automatically calculated from birth date and updates daily."
+          className="kf-panel--form"
         >
           {errorMsg && <ErrorBanner message={errorMsg} />}
           {successMsg && <Notice tone="success">{successMsg}</Notice>}
@@ -553,34 +554,35 @@ export default function LivestockView() {
               </Field>
 
               {/* Automatic Age Entry Section */}
-              <div style={{ gridColumn: "span 2", background: "rgba(255, 255, 255, 0.04)", padding: "12px", borderRadius: 8, border: "1px solid rgba(255, 255, 255, 0.08)" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600 }}>Age Registration Method</label>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button
-                      type="button"
-                      className={`kf-btn kf-btn--sm ${ageEntryMode === "date" ? "kf-btn--primary" : "kf-btn--ghost"}`}
-                      onClick={() => {
-                        setAgeEntryMode("date");
-                        setIsBirthDateEstimated(false);
-                      }}
-                    >
-                      <Calendar size={13} style={{ marginRight: 4 }} />
-                      Exact Date of Birth
-                    </button>
-                    <button
-                      type="button"
-                      className={`kf-btn kf-btn--sm ${ageEntryMode === "age" ? "kf-btn--primary" : "kf-btn--ghost"}`}
-                      onClick={() => {
-                        setAgeEntryMode("age");
+              <div className="kf-age-registration">
+                <div className="kf-age-registration__header">
+                  <span className="kf-label">Age Registration Method</span>
+                  <div className="kf-age-registration__actions">
+                    <Segmented
+                      label="Age registration method"
+                      layout="equal"
+                      value={ageEntryMode}
+                      onChange={(value) => {
+                        const mode = value as "date" | "age";
+                        setAgeEntryMode(mode);
+                        if (mode === "date") {
+                          setIsBirthDateEstimated(false);
+                          return;
+                        }
                         setIsBirthDateEstimated(true);
-                        const est = estimateBirthDateFromAge(parseFloat(ageVal) || 0, ageUnit, dateAdded || getNairobiToday());
-                        setDateOfBirth(est);
+                        setDateOfBirth(
+                          estimateBirthDateFromAge(
+                            parseFloat(ageVal) || 0,
+                            ageUnit,
+                            dateAdded || getNairobiToday()
+                          )
+                        );
                       }}
-                    >
-                      <Clock size={13} style={{ marginRight: 4 }} />
-                      Age When Registered
-                    </button>
+                      options={[
+                        { value: "date", label: "Exact date of birth", icon: <Calendar size={14} /> },
+                        { value: "age", label: "Age when registered", icon: <Clock size={14} /> },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -598,7 +600,7 @@ export default function LivestockView() {
                     />
                   </Field>
                 ) : (
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <div className="kf-age-registration__fields">
                     <Field label="Age Value" htmlFor="ageVal" required>
                       <input
                         id="ageVal"
@@ -669,7 +671,7 @@ export default function LivestockView() {
               </Field>
             </div>
 
-            <div className="kf-form-actions">
+            <div className="kf-form-actions kf-form-actions--sticky">
               {editingId && (
                 <Button variant="ghost" type="button" onClick={resetForm}>
                   Cancel Edit

@@ -305,7 +305,7 @@ export default function DailyRecordModal({
           {/* INCOME TAB */}
           {activeTab === "income" && (
             <div className="form-group-stack">
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Income Type</label>
                   <select
@@ -338,7 +338,7 @@ export default function DailyRecordModal({
                 </div>
               </div>
 
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Quantity Sold (Optional)</label>
                   <input
@@ -374,7 +374,7 @@ export default function DailyRecordModal({
           {/* EXPENSE TAB */}
           {activeTab === "expense" && (
             <div className="form-group-stack">
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Expense Category</label>
                   <select
@@ -422,7 +422,7 @@ export default function DailyRecordModal({
           {/* PRODUCTION TAB */}
           {activeTab === "production" && (
             <div className="form-group-stack">
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Production Item</label>
                   <select
@@ -476,7 +476,7 @@ export default function DailyRecordModal({
           {/* FEEDING TAB */}
           {activeTab === "feeding" && (
             <div className="form-group-stack">
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Animals Fed</label>
                   <select
@@ -508,7 +508,7 @@ export default function DailyRecordModal({
                 </div>
               </div>
 
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Quantity Fed *</label>
                   <input
@@ -547,7 +547,7 @@ export default function DailyRecordModal({
           {/* VACCINATION TAB */}
           {activeTab === "vaccination" && (
             <div className="form-group-stack">
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Animal Species</label>
                   <select
@@ -569,7 +569,7 @@ export default function DailyRecordModal({
                 </div>
               </div>
 
-              <div className="form-row">
+              <div className="kf-form-grid">
                 <div className="form-field">
                   <label>Vaccine Name *</label>
                   <input

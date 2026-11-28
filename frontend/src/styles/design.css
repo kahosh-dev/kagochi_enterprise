@@ -1971,7 +1971,8 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
   overflow-y: auto;
   background:
     radial-gradient(900px 500px at 8% 10%, rgba(134, 239, 172, 0.14), transparent 60%),
@@ -2752,7 +2753,6 @@ body {
 @media (max-width: 900px) {
   .kf-auth-page {
     align-items: flex-start;
-    overflow-x: hidden;
     overflow-y: auto;
     padding: 20px;
   }
@@ -3718,10 +3718,6 @@ body {
     font-size: 12.5px;
   }
 
-  .kf-app .kf-panel {
-    overflow-x: auto;
-  }
-
   .kf-app table {
     min-width: 560px;
   }
@@ -4412,9 +4408,7 @@ body {
 }
 
 @media (max-width: 480px) {
-  .kf-page {
-    padding: 14px 12px 75px !important;
-  }
+  /* Page padding and stat-grid columns are owned by foundation.css. */
   .kf-stat {
     padding: 12px 14px;
     gap: 10px;
@@ -4446,16 +4440,9 @@ body {
     height: 38px;
     border-radius: 10px;
   }
-  .kf-grid--stats {
-    grid-template-columns: 1fr !important;
-    gap: 10px;
-  }
 }
 
 @media (max-width: 360px) {
-  .kf-page {
-    padding: 10px 8px 75px !important;
-  }
   .kf-stat {
     padding: 10px 12px;
   }
@@ -4605,14 +4592,7 @@ body {
     grid-template-columns: 1fr;
   }
 
-  .kf-form-grid {
-    grid-template-columns: 1fr !important;
-  }
-
-  .kf-form-grid .kf-field--span2 {
-    grid-column: 1;
-  }
-
+  /* Form-grid columns are owned by foundation.css. */
   .kf-sector-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -4843,25 +4823,11 @@ body {
   }
 
   .kf-age-registration__actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
-  }
-
-  .kf-age-registration__actions .kf-btn {
-    width: 100%;
-    min-width: 0;
-    white-space: normal;
-    justify-content: center;
-    padding-inline: 8px;
   }
 
   .kf-age-registration__fields {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .kf-form-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .kf-form-actions {
@@ -4874,8 +4840,9 @@ body {
 }
 
 @media (max-width: 360px) {
-  .kf-age-registration__actions {
-    grid-template-columns: minmax(0, 1fr);
+  /* Two-way toggles stack below 360px (see foundation.css). */
+  .kf-age-registration {
+    padding: 10px;
   }
 }
 
@@ -4906,7 +4873,6 @@ body {
 .kf-app {
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
 }
 
 .kf-content {
@@ -4933,15 +4899,8 @@ body {
   overflow-wrap: anywhere;
 }
 
-.kf-grid,
-.kf-grid--stats,
-.kf-grid--2,
-.kf-grid--3,
-.kf-grid--main-side,
-.kf-form-grid,
-.kf-form-grid--2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
+/* Grid column counts are owned by foundation.css (mobile-first).
+   The layer below only guarantees that grid children can shrink. */
 
 .kf-grid > *,
 .kf-grid--stats > *,
@@ -5023,9 +4982,11 @@ body {
   overscroll-behavior: contain;
 }
 
+/* No `width` here: a bare `.kf-modal` rule would override the later
+   `.kf-modal--sm` / `--lg` sizes (same specificity, later in the file)
+   and force every dialog to 760px on desktop. Base width lives above. */
 .kf-modal {
   min-width: 0;
-  width: min(100%, 760px);
   overflow: hidden;
 }
 
@@ -5084,11 +5045,6 @@ body {
 
   .kf-panel-body {
     min-width: 0;
-  }
-
-  .kf-form-grid,
-  .kf-form-grid--2 {
-    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .kf-form-grid [style*="grid-column: span 2"],

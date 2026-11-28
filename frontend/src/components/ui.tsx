@@ -317,17 +317,37 @@ interface FieldProps {
   required?: boolean;
   children: ReactNode;
   className?: string;
+  /** `full` makes the field span every column of the form grid. */
+  span?: "full";
 }
 
-export function Field({ label, htmlFor, hint, error, required, children, className = "" }: FieldProps) {
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  error,
+  required,
+  children,
+  className = "",
+  span,
+}: FieldProps) {
+  const classes = ["kf-field", span === "full" ? "kf-field--full" : "", className]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={`kf-field ${className}`}>
+    <div className={classes}>
       <label htmlFor={htmlFor} className="kf-label">
-        {label}
-        {required && <span className="kf-required">*</span>}
+        <span className="kf-label-text">{label}</span>
+        {required && <span className="kf-required" aria-hidden="true">*</span>}
+        {required && <span className="kf-visually-hidden">required</span>}
       </label>
       {children}
-      {error ? <p className="kf-field-error">{error}</p> : hint ? <p className="kf-field-hint">{hint}</p> : null}
+      {error ? (
+        <p className="kf-field-error" role="alert">{error}</p>
+      ) : hint ? (
+        <p className="kf-field-hint">{hint}</p>
+      ) : null}
     </div>
   );
 }
@@ -348,14 +368,23 @@ export function Segmented({
   value,
   onChange,
   label,
+  className = "",
+  layout = "auto",
 }: {
   options: SegmentedOption[];
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  className?: string;
+  /** `equal` turns short groups (e.g. two-way toggles) into equal-width cells. */
+  layout?: "auto" | "equal";
 }) {
+  const classes = ["kf-segmented", layout === "equal" ? "kf-segmented--equal" : "", className]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className="kf-segmented" role="tablist" aria-label={label}>
+    <div className={classes} role="tablist" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -386,9 +415,11 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
+  /** Extra classes on `.kf-modal`, e.g. `kf-modal--sheet`. */
+  className?: string;
 }
 
-export function Modal({ open, onClose, title, subtitle, children, footer, size = "md" }: ModalProps) {
+export function Modal({ open, onClose, title, subtitle, children, footer, size = "md", className = "" }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -435,7 +466,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
     <div className="kf-modal-overlay" role="dialog" aria-modal="true" aria-label={title} onMouseDown={onClose}>
       <div
         ref={dialogRef}
-        className={`kf-modal kf-modal--${size}`}
+        className={`kf-modal kf-modal--${size}${className ? ` ${className}` : ""}`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="kf-modal-header">
