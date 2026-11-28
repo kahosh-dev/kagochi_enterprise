@@ -19,7 +19,7 @@ export interface LifeStageConfig {
     broilerReadyForSaleWeeks: number;
   };
   cattle: {
-    /** Calf stage: 0 up to calfMaxMonths (default: 6 months) */
+    /** Calf stage: 0 up to calfMaxMonths (default: 12 months) */
     calfMaxMonths: number;
     /** Weaner / Heifer or Young Bull: calfMaxMonths up to weanerMaxMonths (default: 24 months / 2 years) */
     weanerMaxMonths: number;
@@ -37,7 +37,7 @@ export const LIFE_STAGE_CONFIG: LifeStageConfig = {
     broilerReadyForSaleWeeks: 6,
   },
   cattle: {
-    calfMaxMonths: 6,
+    calfMaxMonths: 12,
     weanerMaxMonths: 24,
     adultMinMonths: 24,
   },

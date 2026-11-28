@@ -45,8 +45,10 @@ import {
 import { makePeriod, makeCustomPeriod, summarizeFarm, buildSurvivorSummary, buildMortaltySeries, addDays } from "./analytics.js";
 import { postgresStore } from "./postgresStore.js";
 import { sqliteStore } from "./sqliteStore.js";
-import { computeCattleStage, computePoultryStage } from "./stageEngine.js";
+import { computeCattleStage, computePoultryStage, canAnimalRecordCalving } from "./stageEngine.js";
+import { formatAnimalAge } from "./age.js";
 import { livestockStatusFromEvents, populationAtDate } from "./population.js";
+import { computeLiveCountOnDate } from "./asOfDate.service.js";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -140,14 +142,24 @@ async function productionEligibilityError(
   if (species === "poultry") {
     const target = (await store.listRecords("poultry", ownerId)).find((record) => record.id === targetId);
     if (!target) return "The selected poultry batch was not found in your farm.";
+    const events = (await store.listPopulationEvents(ownerId, "poultry")).filter((e) => e.target_id === targetId);
+    const liveCountOnDate = events.length > 0
+      ? computeLiveCountOnDate(Number(target.initial_count ?? 0), events, date)
+      : Number(target.current_count ?? 0);
+    if (liveCountOnDate <= 0) {
+      return `No live birds remain in this batch on ${date}.`;
+    }
+    if (!isMeat && type === "eggs" && Number(data.quantity ?? 0) > liveCountOnDate * 2) {
+      return `Egg count (${data.quantity}) is impossible for ${liveCountOnDate} live birds on ${date}.`;
+    }
     const stage = computePoultryStage(
       String(target.hatch_date ?? "") || null,
       String(target.purpose ?? ""),
       String(target.breed ?? ""),
-      undefined,
+      String(target.status ?? "active"),
       date,
       undefined,
-      Number(target.current_count ?? 0),
+      liveCountOnDate,
     );
     const allowed = isMeat ? stage.canRecordMeat : stage.canRecordEggs;
     if (!allowed) return stage.disabledReason || `${stage.stageLabel} stage is not eligible for this production record.`;
@@ -156,8 +168,21 @@ async function productionEligibilityError(
   if (species === "cattle") {
     const target = (await store.listRecords("livestock", ownerId)).find((record) => record.id === targetId);
     if (!target) return "The selected cattle animal was not found in your farm.";
-    if (isMeat) return String(target.status ?? "active") === "active" ? null : `Animal is ${String(target.status)}.`;
-    const stage = computeCattleStage(String(target.date_of_birth ?? "") || null, String(target.sex ?? "female"), Boolean(Number(target.has_calved ?? 0)), String(target.status ?? "active"), date);
+    const events = (await store.listPopulationEvents(ownerId, "cattle")).filter(
+      (e) => e.target_id === targetId && e.date.slice(0, 10) <= date.slice(0, 10),
+    );
+    const statusOnDate = events.length > 0 ? livestockStatusFromEvents(events) : String(target.status ?? "active");
+    if (isMeat) return statusOnDate === "active" ? null : `Animal was ${statusOnDate} on ${date}.`;
+    const isCastrated = Boolean(Number(target.is_castrated ?? 0)) || String(target.category ?? "").toLowerCase() === "steer";
+    const stage = computeCattleStage(
+      String(target.date_of_birth ?? "") || null,
+      String(target.sex ?? ""),
+      Boolean(Number(target.has_calved ?? 0)),
+      statusOnDate,
+      date,
+      undefined,
+      isCastrated,
+    );
     if (!stage.canRecordMilk) return stage.disabledReason || `${stage.stageLabel} is not eligible for milk production.`;
     return null;
   }
@@ -417,11 +442,58 @@ export function createApp(options: AppOptions = {}) {
         }
         const projected = records.map((record) => {
           const targetEvents = grouped.get(record.id) ?? [];
-          if (targetEvents.length === 0) return record;
           if (resource === "poultry") {
-            return { ...record, current_count: Math.max(0, populationAtDate(Number(record.initial_count ?? 0), targetEvents)) };
+            const currentCount = targetEvents.length > 0
+              ? Math.max(0, populationAtDate(Number(record.initial_count ?? 0), targetEvents))
+              : Number(record.current_count ?? 0);
+            const hatchDate = String(record.hatch_date ?? "") || null;
+            const status = String(record.status ?? "active");
+            const stageRes = computePoultryStage(
+              hatchDate,
+              String(record.purpose ?? ""),
+              String(record.breed ?? ""),
+              status,
+              undefined,
+              undefined,
+              currentCount,
+            );
+            return {
+              ...record,
+              current_count: currentCount,
+              computedStage: stageRes.stage,
+              stageLabel: stageRes.stageLabel,
+              ageText: hatchDate ? formatAnimalAge(hatchDate, "poultry").formatted : undefined,
+              canRecordEggs: stageRes.canRecordEggs,
+              canRecordMeat: stageRes.canRecordMeat,
+              nextStageInfo: stageRes.nextStageInfo,
+              disabledReason: stageRes.disabledReason,
+              tone: stageRes.tone,
+            };
           }
-          return { ...record, status: livestockStatusFromEvents(targetEvents) };
+          const status = targetEvents.length > 0 ? livestockStatusFromEvents(targetEvents) : String(record.status ?? "active");
+          const dob = String(record.date_of_birth ?? "") || null;
+          const isCastrated = Boolean(Number(record.is_castrated ?? 0)) || String(record.category ?? "").toLowerCase() === "steer";
+          const stageRes = computeCattleStage(
+            dob,
+            String(record.sex ?? ""),
+            Boolean(Number(record.has_calved ?? 0)),
+            status,
+            undefined,
+            undefined,
+            isCastrated,
+          );
+          return {
+            ...record,
+            status,
+            computedStage: stageRes.stage,
+            stageLabel: stageRes.stageLabel,
+            ageText: dob ? formatAnimalAge(dob, "cattle").formatted : undefined,
+            canRecordMilk: stageRes.canRecordMilk,
+            canRecordCalving: stageRes.canRecordCalving,
+            nextStageInfo: stageRes.nextStageInfo,
+            disabledReason: stageRes.disabledReason,
+            tone: stageRes.tone,
+          };
         });
         res.json({ [resource]: projected });
         return;
@@ -451,8 +523,30 @@ export function createApp(options: AppOptions = {}) {
         store, resource, data as Record<string, unknown>, req.user!.id,
       );
       if (eligibilityError) {
-        res.status(400).json({ error: eligibilityError });
+        res.status(422).json({ error: eligibilityError });
         return;
+      }
+      if (resource === "calving_events") {
+        const calvingData = data as { damId: string; calvingDate: string };
+        const dam = (await store.listRecords("livestock", req.user!.id)).find((r) => r.id === calvingData.damId);
+        if (!dam) {
+          res.status(404).json({ error: "Dam not found in your herd." });
+          return;
+        }
+        const check = canAnimalRecordCalving(
+          String(dam.date_of_birth ?? "") || null,
+          String(dam.sex ?? ""),
+          Boolean(Number(dam.has_calved ?? 0)),
+          String(dam.status ?? "active"),
+        );
+        if (!check.allowed) {
+          res.status(422).json({ error: check.reason || "This animal cannot record a calving event." });
+          return;
+        }
+        await store.updateRecord("livestock", dam.id, req.user!.id, {
+          has_calved: 1,
+          category: "cow",
+        });
       }
       const id = crypto.randomUUID();
       await store.createRecord(resource, id, req.user!.id, toColumns(data as never));
@@ -475,7 +569,7 @@ export function createApp(options: AppOptions = {}) {
         store, resource, data as Record<string, unknown>, req.user!.id, id.data,
       );
       if (eligibilityError) {
-        res.status(400).json({ error: eligibilityError });
+        res.status(422).json({ error: eligibilityError });
         return;
       }
       const values = toColumns(data as never);

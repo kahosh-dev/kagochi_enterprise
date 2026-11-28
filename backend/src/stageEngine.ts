@@ -77,6 +77,17 @@ export function computePoultryStage(
     };
   }
 
+  if (!purpose || !purpose.trim()) {
+    return {
+      stage: "chick",
+      stageLabel: "Incomplete details",
+      canRecordEggs: false,
+      canRecordMeat: false,
+      tone: "amber",
+      disabledReason: "Complete breed/sex details"
+    };
+  }
+
   if (!hatchDate) {
     return {
       stage: "chick",
@@ -192,10 +203,13 @@ export function computeCattleStage(
   hasCalved: boolean = false,
   status?: string,
   asOfDate?: string,
-  config: LifeStageConfig = LIFE_STAGE_CONFIG
+  config: LifeStageConfig = LIFE_STAGE_CONFIG,
+  isCastrated: boolean = false
 ): CattleStageResult {
   const asOf = asOfDate || getNairobiToday();
-  const isMale = sex?.toLowerCase() === "male";
+  const normalizedSex = sex?.trim().toLowerCase() || "";
+  const isMale = normalizedSex === "male";
+  const isFemale = normalizedSex === "female";
 
   // If sold or dead, no production allowed
   if (status === "sold" || status === "deceased" || status === "transferred") {
@@ -206,6 +220,17 @@ export function computeCattleStage(
       canRecordCalving: false,
       tone: "slate",
       disabledReason: `Animal is ${status}`
+    };
+  }
+
+  if (!isMale && !isFemale) {
+    return {
+      stage: "calf",
+      stageLabel: "Incomplete details",
+      canRecordMilk: false,
+      canRecordCalving: false,
+      tone: "amber",
+      disabledReason: "Complete breed/sex details"
     };
   }
 
@@ -239,6 +264,16 @@ export function computeCattleStage(
 
   // MALE track
   if (isMale) {
+    if (isCastrated) {
+      return {
+        stage: "steer",
+        stageLabel: "Steer",
+        canRecordMilk: false,
+        canRecordCalving: false,
+        tone: "slate",
+        disabledReason: "Steers do not produce milk"
+      };
+    }
     // Young Bull (12-24 months)
     if (months < config.cattle.weanerMaxMonths) {
       return {

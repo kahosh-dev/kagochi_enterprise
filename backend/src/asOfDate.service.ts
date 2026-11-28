@@ -1,5 +1,6 @@
 import { postgresPool } from "./postgres.js";
 import type { PopulationEventRow } from "./store.js";
+import { populationAtDate, type PopulationEventLike } from "./population.js";
 
 function getPool() {
   if (!postgresPool) {
@@ -312,4 +313,117 @@ export async function findRecordsAfterLastActiveDate(
     feeding: feedingQuery.rows,
     vaccinations: vaccinationsQuery.rows,
   };
+}
+
+/* =====================================================
+   PURE AS-OF-DATE & PERIOD ENGINE (Store-Agnostic)
+   ===================================================== */
+
+export interface PeriodAnimalSummary {
+  targetId: string;
+  targetName: string;
+  liveDays: number;
+  animalDays: number;
+  startCount: number;
+  endCount: number;
+}
+
+function enumerateDates(fromDate: string, toDate: string): string[] {
+  const dates: string[] = [];
+  const start = new Date(`${fromDate.slice(0, 10)}T00:00:00Z`);
+  const end = new Date(`${toDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+    return dates;
+  }
+  const cur = new Date(start);
+  while (cur <= end) {
+    dates.push(cur.toISOString().slice(0, 10));
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+/**
+ * Pure: returns the live count for a target on `asOfDate` (inclusive).
+ */
+export function computeLiveCountOnDate(
+  initialCount: number,
+  events: PopulationEventLike[],
+  asOfDate: string,
+): number {
+  const filtered = events.filter((e) => e.date.slice(0, 10) <= asOfDate.slice(0, 10));
+  return Math.max(0, populationAtDate(initialCount, filtered));
+}
+
+/**
+ * Pure: returns animals/flocks alive at any point in [fromDate, toDate] with their liveDays and animalDays.
+ */
+export function computeAnimalsInPeriod(
+  targets: Array<{ id: string; name: string; initialCount: number; dateAdded?: string }>,
+  eventsByTarget: Map<string, PopulationEventLike[]>,
+  fromDate: string,
+  toDate: string,
+): PeriodAnimalSummary[] {
+  const days = enumerateDates(fromDate, toDate);
+  if (days.length === 0) return [];
+
+  const results: PeriodAnimalSummary[] = [];
+  for (const target of targets) {
+    const events = eventsByTarget.get(target.id) ?? [];
+    const addedDate = target.dateAdded ? target.dateAdded.slice(0, 10) : undefined;
+    let liveDays = 0;
+    let animalDays = 0;
+    let startCount = 0;
+    let endCount = 0;
+
+    days.forEach((day, idx) => {
+      if (addedDate && day < addedDate) {
+        if (idx === 0) startCount = 0;
+        if (idx === days.length - 1) endCount = 0;
+        return;
+      }
+      const count = computeLiveCountOnDate(target.initialCount, events, day);
+      if (idx === 0) startCount = count;
+      if (idx === days.length - 1) endCount = count;
+      if (count > 0) {
+        liveDays += 1;
+        animalDays += count;
+      }
+    });
+
+    if (liveDays > 0 || startCount > 0 || endCount > 0) {
+      results.push({
+        targetId: target.id,
+        targetName: target.name,
+        liveDays,
+        animalDays,
+        startCount,
+        endCount,
+      });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Pure: returns daily total alive counts across all targets for [fromDate, toDate].
+ */
+export function computeDailyCountsForPeriod(
+  targets: Array<{ id: string; initialCount: number; dateAdded?: string }>,
+  eventsByTarget: Map<string, PopulationEventLike[]>,
+  fromDate: string,
+  toDate: string,
+): DailyCount[] {
+  const days = enumerateDates(fromDate, toDate);
+  return days.map((day) => {
+    let total = 0;
+    for (const target of targets) {
+      const addedDate = target.dateAdded ? target.dateAdded.slice(0, 10) : undefined;
+      if (addedDate && day < addedDate) continue;
+      const events = eventsByTarget.get(target.id) ?? [];
+      total += computeLiveCountOnDate(target.initialCount, events, day);
+    }
+    return { date: day, count: total };
+  });
 }

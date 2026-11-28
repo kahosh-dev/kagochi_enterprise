@@ -9,7 +9,6 @@ import {
 } from "../services/storage";
 import type { LivestockAnimal, ProductionRecord, PopulationEvent } from "../types/farm";
 import {
-  ArrowRight,
   Beef,
   Calendar,
   Clock,
@@ -35,12 +34,12 @@ import {
 } from "../components/ui";
 import {
   formatAnimalAge,
-  getCattleLifeStage,
   estimateBirthDateFromAge,
   compareAgeByDate,
   getNairobiToday,
   getCalendarMonthsBetween,
 } from "../utils/age";
+import { computeCattleStage } from "../utils/stageEngine";
 
 const CATEGORY_OPTIONS = [
   { value: "all", label: "All Herd" },
@@ -50,15 +49,6 @@ const CATEGORY_OPTIONS = [
   { value: "bull", label: "Bulls" },
 ];
 
-function categoryLabel(cat: string): string {
-  switch (cat) {
-    case "calf": return "Calf";
-    case "heifer": return "Heifer";
-    case "cow": return "Cow";
-    case "bull": return "Bull";
-    default: return cat;
-  }
-}
 
 export default function LivestockView() {
   const [animals, setAnimals] = useState<LivestockAnimal[]>([]);
@@ -152,9 +142,17 @@ export default function LivestockView() {
       legacyAgeYears: animal.ageYears,
       eventType,
     });
-    const lifeStage = getCattleLifeStage(animal.dateOfBirth || animal.ageYears * 12, animal.sex, asOfDate);
+    const stageResult = computeCattleStage(
+      animal.dateOfBirth || null,
+      animal.sex || "",
+      Boolean(animal.hasCalved),
+      animal.status,
+      asOfDate,
+      undefined,
+      animal.category === "steer"
+    );
 
-    return { ageInfo, lifeStage, deathOrSale };
+    return { ageInfo, stageResult, deathOrSale };
   }
 
   // Category counts using dynamic calendar months from date_of_birth
@@ -727,8 +725,7 @@ export default function LivestockView() {
                 </thead>
                 <tbody>
                   {filteredAnimals.map((a) => {
-                    const { ageInfo, lifeStage } = getAnimalAgeInfo(a);
-                    const cat = a.category || lifeStage.id;
+                    const { ageInfo, stageResult } = getAnimalAgeInfo(a);
 
                     return (
                       <tr key={a.id}>
@@ -742,16 +739,16 @@ export default function LivestockView() {
                         </td>
                         <td>{a.breed}</td>
                         <td>
-                          <Badge tone={lifeStage.tone}>
-                            {a.category ? categoryLabel(a.category) : lifeStage.name}
+                          <Badge tone={stageResult.tone}>
+                            {stageResult.stageLabel}
                           </Badge>
                         </td>
-                        <td>{a.sex === "male" ? "Male" : "Female"}</td>
+                        <td>{a.sex === "male" ? "Male" : a.sex === "female" ? "Female" : "—"}</td>
                         <td>
                           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                               <strong>{ageInfo.formatted}</strong>
-                              <Badge tone={lifeStage.tone}>{lifeStage.name}</Badge>
+                              <Badge tone={stageResult.tone}>{stageResult.stageLabel}</Badge>
                             </div>
                             {a.isBirthDateEstimated && (
                               <span
@@ -779,34 +776,32 @@ export default function LivestockView() {
                         </td>
                         <td>
                           <div className="kf-actions-cell">
-                            {cat === "calf" && a.sex !== "male" && ageInfo.months >= 6 && (
+                            {stageResult.canRecordMilk ? (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                icon={<ArrowRight size={13} />}
-                                onClick={() => handlePromoteCategory(a, "heifer")}
+                                icon={<Milk size={13} />}
+                                onClick={() => setProductionAnimal(a)}
                               >
-                                To Heifer
+                                Milk Production
                               </Button>
+                            ) : (
+                              <span
+                                title={stageResult.disabledReason}
+                                style={{ fontSize: 12, color: "var(--kf-text-muted)", whiteSpace: "nowrap" }}
+                              >
+                                {stageResult.nextStageInfo || stageResult.disabledReason || "Not applicable"}
+                              </span>
                             )}
-                            {cat === "heifer" && ageInfo.months >= 24 && (
+                            {stageResult.canRecordCalving && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                icon={<ArrowRight size={13} />}
                                 onClick={() => handlePromoteCategory(a, "cow")}
                               >
-                                To Cow
+                                Record Calving
                               </Button>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              icon={<Milk size={13} />}
-                              onClick={() => setProductionAnimal(a)}
-                            >
-                              Milk Production
-                            </Button>
                             <IconButton
                               label="Edit"
                               icon={<Pencil size={16} />}
