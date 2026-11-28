@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import FarmBackground from "../FarmBackground";
 import { CheckCircle2, Leaf, ShieldCheck, TrendingUp } from "lucide-react";
 
 interface AuthLayoutProps {
@@ -25,6 +26,7 @@ const benefits = [
 export default function AuthLayout({ children, isRegister }: AuthLayoutProps) {
   return (
     <div className="kf-auth-page">
+      <FarmBackground />
       <div className="kf-auth-shell">
         <aside className="kf-auth-showcase" aria-label="Farm management at a glance">
           <div className="kf-auth-showcase-top">

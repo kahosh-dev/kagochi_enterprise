@@ -586,6 +586,7 @@ function App() {
   return (
     <PeriodProvider activeView={activeView}>
       <div className="kf-app">
+        <div className="kf-dashboard-background" aria-hidden="true"><div /></div>
         <Header
           farmName="Kagochi Farm Enterprise"
           userName={user.name}

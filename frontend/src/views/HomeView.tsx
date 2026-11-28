@@ -39,6 +39,7 @@ import {
 import { formatCurrency, formatNumber, percent } from "../utils/format";
 import DatePeriodFilter from "../components/DatePeriodFilter";
 import { usePeriod } from "../context/PeriodContext";
+import { getNairobiDateString } from "../utils/datePeriod";
 
 interface HomeViewProps {
   poultryCount: number;
@@ -87,6 +88,7 @@ export default function HomeView({
     resetPeriod,
   } = usePeriod();
 
+  const [snapshotDate] = useState(() => new Date());
   const [summary, setSummary] = useState<FarmSummaryData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -195,8 +197,16 @@ export default function HomeView({
   return (
     <main className="kf-page">
       <div className="kf-welcome-banner">
-        <p className="kf-eyebrow">Good {timeOfDayGreeting()}!</p>
-        <h2>Welcome back to Kagochi Farm</h2>
+        <div className="kf-welcome-copy">
+          <p className="kf-eyebrow">Good {timeOfDayGreeting()}!</p>
+          <h2>Welcome back to Kagochi Farm</h2>
+          <p className="kf-welcome-date">{new Intl.DateTimeFormat("en-KE", { dateStyle: "full", timeZone: "Africa/Nairobi" }).format(snapshotDate)}</p>
+        </div>
+        <div className="kf-welcome-stats" aria-label="Farm snapshot">
+          <div><span>Animals alive</span><strong>{formatNumber(totalBirds + totalCattle)}</strong></div>
+          <div><span>{periodInfo.from === getNairobiDateString(snapshotDate) && periodInfo.to === periodInfo.from ? "Eggs today" : "Eggs · selected period"}</span><strong>{loading || !summary ? "—" : formatNumber(eggsTotal)}</strong></div>
+          <div><span>{periodInfo.from === getNairobiDateString(snapshotDate) && periodInfo.to === periodInfo.from ? "Milk today" : "Milk · selected period"}</span><strong>{loading || !summary ? "—" : `${formatNumber(milkTotal)} L`}</strong></div>
+        </div>
       </div>
       <PageHeader
         eyebrow="Farm overview"
