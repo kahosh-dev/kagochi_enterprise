@@ -248,7 +248,7 @@ export default function VaccinationsView() {
   const [poultry, setPoultry] = useState<PoultryBatch[]>([]);
   const [animals, setAnimals] = useState<LivestockAnimal[]>([]);
   const [vaccines, setVaccines] = useState<Vaccine[]>([]);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const { todayStr, periodInfo } = usePeriod();
@@ -754,6 +754,10 @@ export default function VaccinationsView() {
       {errorMsg && <ErrorBanner message={errorMsg} onRetry={() => setErrorMsg("")} />}
       {successMsg && <Notice tone="success">{successMsg}</Notice>}
 
+      {loading ? (
+        <EmptyState title="Loading vaccination records…" description="Fetching records from database." />
+      ) : (
+        <>
       {/* KPI Summary Cards */}
       <div className="kf-grid kf-grid--stats" style={{ marginBottom: 16 }}>
         <StatCard
@@ -1455,6 +1459,8 @@ export default function VaccinationsView() {
           </div>
         </div>
       </Modal>
+        </>
+      )}
     </main>
   );
 }

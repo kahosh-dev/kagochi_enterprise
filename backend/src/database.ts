@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { resourceTables, type ResourceName, type RecordValues, type RecordRow, type UserRow } from "./store.js";
 import { DEFAULT_VACCINES } from "./vaccineDefaults.js";
 import { DEFAULT_FEED_TYPES } from "./feedTypeDefaults.js";
+import { getNairobiToday } from "./age.js";
 import { hasNonNegativePopulation, livestockStatusFromEvents, populationAtDate, type PopulationEventLike } from "./population.js";
 
 let _db: Database.Database | null = null;
@@ -661,12 +662,12 @@ export function createPopulationEvent(
       `SELECT id, event_type, count, date FROM population_events WHERE owner_id = ? AND species = ? AND target_id = ?`
     ).all(ownerId, data.species, data.target_id) as PopulationEventLike[];
     if (!options.allowSnapshotReconciliation) {
-      if (data.species === 'poultry' && batchCurrentCount(data.target_id, ownerId) !== populationAtDate(initialCount, existing)) {
+      if (data.species === 'poultry' && batchCurrentCount(data.target_id, ownerId) !== populationAtDate(initialCount, existing, getNairobiToday())) {
         throw new Error('POPULATION_SNAPSHOT_REQUIRES_BACKFILL');
       }
       if (data.species === 'cattle') {
         const storedStatus = String((db.prepare(`SELECT status FROM livestock WHERE id = ? AND owner_id = ?`).get(data.target_id, ownerId) as { status: string } | undefined)?.status ?? 'active');
-        if (storedStatus !== livestockStatusFromEvents(existing)) throw new Error('POPULATION_SNAPSHOT_REQUIRES_BACKFILL');
+        if (storedStatus !== livestockStatusFromEvents(existing, getNairobiToday())) throw new Error('POPULATION_SNAPSHOT_REQUIRES_BACKFILL');
       }
     }
     const proposed = [...existing, { id, event_type: data.event_type, count: data.count, date: data.date }];
@@ -679,11 +680,11 @@ export function createPopulationEvent(
     db.prepare(`INSERT INTO event_audit_log (id, owner_id, event_id, action, changed_by, changed_at, before_state, after_state) VALUES (?, ?, ?, 'create', ?, ?, ?, ?)`)
       .run(crypto.randomUUID(), ownerId, id, ownerId, new Date().toISOString(), JSON.stringify({}), JSON.stringify(data));
 
-    const liveCount = Math.max(0, populationAtDate(initialCount, proposed));
+    const liveCount = Math.max(0, populationAtDate(initialCount, proposed, getNairobiToday()));
     if (data.species === 'poultry') {
       db.prepare(`UPDATE poultry_batches SET current_count = ? WHERE id = ? AND owner_id = ?`).run(liveCount, data.target_id, ownerId);
     } else {
-      const status = livestockStatusFromEvents(proposed);
+      const status = livestockStatusFromEvents(proposed, getNairobiToday());
       db.prepare(`UPDATE livestock SET status = ? WHERE id = ? AND owner_id = ?`).run(status, data.target_id, ownerId);
     }
   });
@@ -704,10 +705,10 @@ export function deletePopulationEvent(id: string, ownerId: string, action: "dele
     if (!hasNonNegativePopulation(initialCount, remaining)) throw new Error('NEGATIVE_POPULATION');
     if (event.species === 'poultry') {
       const cached = batchCurrentCount(event.target_id, ownerId);
-      if (cached !== populationAtDate(initialCount, allEvents)) throw new Error('POPULATION_SNAPSHOT_REQUIRES_BACKFILL');
+      if (cached !== populationAtDate(initialCount, allEvents, getNairobiToday())) throw new Error('POPULATION_SNAPSHOT_REQUIRES_BACKFILL');
     } else {
       const status = String((db.prepare(`SELECT status FROM livestock WHERE id = ? AND owner_id = ?`).get(event.target_id, ownerId) as { status: string } | undefined)?.status ?? 'active');
-      if (status !== livestockStatusFromEvents(allEvents)) throw new Error('POPULATION_SNAPSHOT_REQUIRES_BACKFILL');
+      if (status !== livestockStatusFromEvents(allEvents, getNairobiToday())) throw new Error('POPULATION_SNAPSHOT_REQUIRES_BACKFILL');
     }
     const deleted = db.prepare(`DELETE FROM population_events WHERE id = ? AND owner_id = ?`).run(id, ownerId);
     db.prepare(`INSERT INTO event_audit_log (id, owner_id, event_id, action, changed_by, changed_at, before_state, after_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -716,13 +717,11 @@ export function deletePopulationEvent(id: string, ownerId: string, action: "dele
       const batch = db.prepare(`SELECT initial_count FROM poultry_batches WHERE id = ? AND owner_id = ?`).get(event.target_id, ownerId) as { initial_count: number } | undefined;
       if (batch) {
         const events = db.prepare(`SELECT id, event_type, count, date FROM population_events WHERE owner_id = ? AND species = 'poultry' AND target_id = ?`).all(ownerId, event.target_id) as PopulationEventLike[];
-        db.prepare(`UPDATE poultry_batches SET current_count = ? WHERE id = ? AND owner_id = ?`).run(Math.max(0, populationAtDate(Number(batch.initial_count), events)), event.target_id, ownerId);
+        db.prepare(`UPDATE poultry_batches SET current_count = ? WHERE id = ? AND owner_id = ?`).run(Math.max(0, populationAtDate(Number(batch.initial_count), events, getNairobiToday())), event.target_id, ownerId);
       }
     } else {
       const events = db.prepare(`SELECT id, event_type, count, date FROM population_events WHERE owner_id = ? AND species = 'cattle' AND target_id = ?`).all(ownerId, event.target_id) as PopulationEventLike[];
-      const liveCount = populationAtDate(1, events);
-      const lastReducing = [...events].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).filter((row) => ['death', 'sale', 'transfer_out'].includes(row.event_type)).at(-1);
-      const status = liveCount > 0 ? 'active' : lastReducing?.event_type === 'death' ? 'deceased' : lastReducing?.event_type === 'sale' ? 'sold' : 'transferred';
+      const status = livestockStatusFromEvents(events, getNairobiToday());
       db.prepare(`UPDATE livestock SET status = ? WHERE id = ? AND owner_id = ?`).run(status, event.target_id, ownerId);
     }
     return { changes: Number(deleted.changes) };

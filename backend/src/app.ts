@@ -26,6 +26,7 @@ import {
   chatRequestSchema,
   idParamSchema,
   loginSchema,
+  mortalityQuerySchema,
   registerSchema,
   resourceDefinitions,
   summaryQuerySchema,
@@ -46,7 +47,7 @@ import { makePeriod, makeCustomPeriod, summarizeFarm, buildSurvivorSummary, buil
 import { postgresStore } from "./postgresStore.js";
 import { sqliteStore } from "./sqliteStore.js";
 import { computeCattleStage, computePoultryStage, canAnimalRecordCalving } from "./stageEngine.js";
-import { formatAnimalAge } from "./age.js";
+import { formatAnimalAge, getNairobiToday } from "./age.js";
 import { livestockStatusFromEvents, populationAtDate } from "./population.js";
 import { computeLiveCountOnDate } from "./asOfDate.service.js";
 
@@ -171,7 +172,7 @@ async function productionEligibilityError(
     const events = (await store.listPopulationEvents(ownerId, "cattle")).filter(
       (e) => e.target_id === targetId && e.date.slice(0, 10) <= date.slice(0, 10),
     );
-    const statusOnDate = events.length > 0 ? livestockStatusFromEvents(events) : String(target.status ?? "active");
+    const statusOnDate = events.length > 0 ? livestockStatusFromEvents(events, date.slice(0, 10)) : String(target.status ?? "active");
     if (isMeat) return statusOnDate === "active" ? null : `Animal was ${statusOnDate} on ${date}.`;
     const isCastrated = Boolean(Number(target.is_castrated ?? 0)) || String(target.category ?? "").toLowerCase() === "steer";
     const stage = computeCattleStage(
@@ -444,7 +445,7 @@ export function createApp(options: AppOptions = {}) {
           const targetEvents = grouped.get(record.id) ?? [];
           if (resource === "poultry") {
             const currentCount = targetEvents.length > 0
-              ? Math.max(0, populationAtDate(Number(record.initial_count ?? 0), targetEvents))
+              ? Math.max(0, populationAtDate(Number(record.initial_count ?? 0), targetEvents, getNairobiToday()))
               : Number(record.current_count ?? 0);
             const hatchDate = String(record.hatch_date ?? "") || null;
             const status = String(record.status ?? "active");
@@ -470,7 +471,7 @@ export function createApp(options: AppOptions = {}) {
               tone: stageRes.tone,
             };
           }
-          const status = targetEvents.length > 0 ? livestockStatusFromEvents(targetEvents) : String(record.status ?? "active");
+          const status = targetEvents.length > 0 ? livestockStatusFromEvents(targetEvents, getNairobiToday()) : String(record.status ?? "active");
           const dob = String(record.date_of_birth ?? "") || null;
           const isCastrated = Boolean(Number(record.is_castrated ?? 0)) || String(record.category ?? "").toLowerCase() === "steer";
           const stageRes = computeCattleStage(
@@ -595,9 +596,9 @@ export function createApp(options: AppOptions = {}) {
               res.status(409).json({ error: "The registration date is locked after population events exist." });
               return;
             }
-            values.current_count = Math.max(0, populationAtDate(Number(current.initial_count), events));
+            values.current_count = Math.max(0, populationAtDate(Number(current.initial_count), events, getNairobiToday()));
           } else if (resource === "livestock" && events.length > 0) {
-            values.status = livestockStatusFromEvents(events);
+            values.status = livestockStatusFromEvents(events, getNairobiToday());
           }
         }
       }
@@ -653,10 +654,9 @@ export function createApp(options: AppOptions = {}) {
 
   /* ---------------------- Population Events Routes ----------------------- */
   api.get("/farm/population-events", requireAuth, async (req, res) => {
-    const query = survivorQuerySchema.safeParse(req.query);
-    const species = query.success ? query.data.species : undefined;
-    const targetId = query.success ? query.data.targetId : undefined;
-    const events = await store.listPopulationEvents(req.user!.id, species, targetId);
+    const query = parse(survivorQuerySchema, req.query, res, "Invalid population event filters.");
+    if (!query) return;
+    const events = await store.listPopulationEvents(req.user!.id, query.species, query.targetId);
     res.json({ populationEvents: events });
   });
 
@@ -755,10 +755,9 @@ export function createApp(options: AppOptions = {}) {
   });
 
   api.get("/farm/survivor-summary", requireAuth, async (req, res) => {
-    const query = survivorQuerySchema.safeParse(req.query);
-    const species = query.success ? query.data.species : undefined;
-    const targetId = query.success ? query.data.targetId : undefined;
-    const events = await store.listPopulationEvents(req.user!.id, species, targetId);
+    const query = parse(survivorQuerySchema, req.query, res, "Invalid survivor summary filters.");
+    if (!query) return;
+    const events = await store.listPopulationEvents(req.user!.id, query.species, query.targetId);
     const poultryBatches = await store.listRecords("poultry", req.user!.id);
     const livestock = await store.listRecords("livestock", req.user!.id);
     const summary = buildSurvivorSummary(events as any, poultryBatches, livestock);
@@ -766,15 +765,14 @@ export function createApp(options: AppOptions = {}) {
   });
 
   api.get("/farm/mortality-summary", requireAuth, async (req, res) => {
-    const rawQuery = req.query;
+    const query = parse(mortalityQuerySchema, req.query, res, "Invalid mortality summary filters.");
+    if (!query) return;
     const todayStr = today();
-    const from = typeof rawQuery.from === 'string' ? rawQuery.from : addDays(todayStr, -30);
-    const to   = typeof rawQuery.to   === 'string' ? rawQuery.to   : todayStr;
-    const period = (["daily","weekly","monthly","yearly"] as const).includes(rawQuery.period as any)
-      ? (rawQuery.period as "daily"|"weekly"|"monthly"|"yearly")
-      : "daily";
-    const speciesFilter  = typeof rawQuery.species  === 'string' ? rawQuery.species  : undefined;
-    const targetIdFilter = typeof rawQuery.targetId === 'string' ? rawQuery.targetId : undefined;
+    const from = query.from ?? addDays(todayStr, -30);
+    const to = query.to ?? todayStr;
+    const period = query.period;
+    const speciesFilter = query.species;
+    const targetIdFilter = query.targetId;
     const events        = await store.listPopulationEvents(req.user!.id);
     const poultryBatches = await store.listRecords("poultry", req.user!.id);
     const livestock      = await store.listRecords("livestock", req.user!.id);
@@ -890,7 +888,7 @@ export function createApp(options: AppOptions = {}) {
         selectedData.poultry = selectedData.poultry.map((row) => {
           const targetEvents = eventsById.get(row.id) ?? [];
           return targetEvents.length > 0
-            ? { ...row, current_count: Math.max(0, populationAtDate(Number(row.initial_count ?? 0), targetEvents)) }
+            ? { ...row, current_count: Math.max(0, populationAtDate(Number(row.initial_count ?? 0), targetEvents, getNairobiToday())) }
             : row;
         });
       }
@@ -904,7 +902,7 @@ export function createApp(options: AppOptions = {}) {
         }
         selectedData.livestock = selectedData.livestock.map((row) => {
           const targetEvents = eventsById.get(row.id) ?? [];
-          return targetEvents.length > 0 ? { ...row, status: livestockStatusFromEvents(targetEvents) } : row;
+          return targetEvents.length > 0 ? { ...row, status: livestockStatusFromEvents(targetEvents, getNairobiToday()) } : row;
         });
       }
       const events = intent === "mortality" || intent === "survivors"

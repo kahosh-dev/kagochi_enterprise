@@ -1,4 +1,5 @@
 import type { PopulationEventRow } from "./store.js";
+import { getNairobiToday } from "./age.js";
 
 export type PopulationEventLike = Pick<PopulationEventRow, "event_type" | "count" | "date" | "id">;
 
@@ -12,12 +13,13 @@ export function eventPopulationDelta(eventType: string, count: number): number {
 export function populationAtDate(
   initialCount: number,
   events: readonly PopulationEventLike[],
-  asOfDate = "9999-12-31",
+  asOfDate = getNairobiToday(),
 ): number {
   const byDay = new Map<string, number>();
   for (const event of events) {
-    if (event.date > asOfDate) continue;
-    byDay.set(event.date, (byDay.get(event.date) ?? 0) + eventPopulationDelta(event.event_type, event.count));
+    const eventDate = event.date.slice(0, 10);
+    if (eventDate > asOfDate) continue;
+    byDay.set(eventDate, (byDay.get(eventDate) ?? 0) + eventPopulationDelta(event.event_type, event.count));
   }
   let count = initialCount;
   for (const date of [...byDay.keys()].sort()) count += byDay.get(date) ?? 0;
@@ -37,8 +39,13 @@ export function hasNonNegativePopulation(initialCount: number, events: readonly 
   return true;
 }
 
-export function livestockStatusFromEvents(events: readonly PopulationEventLike[]): "active" | "sold" | "deceased" | "transferred" {
-  const ordered = [...events].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+export function livestockStatusFromEvents(
+  events: readonly PopulationEventLike[],
+  asOfDate = getNairobiToday(),
+): "active" | "sold" | "deceased" | "transferred" {
+  const ordered = events
+    .filter((event) => event.date.slice(0, 10) <= asOfDate)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   let count = 1;
   let terminal: "sold" | "deceased" | "transferred" = "transferred";
   for (const event of ordered) {
@@ -78,7 +85,7 @@ export function buildPopulationBackfillPlan(input: {
 
   for (const batch of input.poultry) {
     const events = ledgerByTarget.get(`poultry:${batch.id}`) ?? [];
-    const ledgerCount = populationAtDate(batch.initial_count, events);
+    const ledgerCount = populationAtDate(batch.initial_count, events, getNairobiToday());
     const delta = batch.current_count - ledgerCount;
     if (delta === 0) continue;
     if (delta > 0) {
@@ -93,7 +100,7 @@ export function buildPopulationBackfillPlan(input: {
   for (const animal of input.livestock) {
     if (animal.status !== "sold" && animal.status !== "deceased" && animal.status !== "transferred") continue;
     const events = ledgerByTarget.get(`cattle:${animal.id}`) ?? [];
-    const ledgerCount = populationAtDate(1, events);
+    const ledgerCount = populationAtDate(1, events, getNairobiToday());
     if (ledgerCount <= 0) continue;
     const expectedType = animal.status === "sold" ? "sale" : animal.status === "deceased" ? "death" : "transfer_out";
     const hasMatching = events.some((event) => event.event_type === expectedType);

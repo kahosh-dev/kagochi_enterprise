@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildPopulationBackfillPlan, hasNonNegativePopulation, populationAtDate } from "../src/population.js";
+import { getNairobiToday } from "../src/age.js";
+import { buildPopulationBackfillPlan, hasNonNegativePopulation, livestockStatusFromEvents, populationAtDate } from "../src/population.js";
 import type { PopulationEventRow } from "../src/store.js";
 
 const event = (id: string, event_type: PopulationEventRow["event_type"], count: number, date: string): PopulationEventRow => ({
@@ -8,7 +9,38 @@ const event = (id: string, event_type: PopulationEventRow["event_type"], count: 
   event_type, count, date, reason: "", notes: "",
 });
 
+function dateOffset(date: string, days: number): string {
+  const result = new Date(`${date}T00:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+}
+
 describe("event-sourced population calculations and safe migration planning", () => {
+  it("does not apply tomorrow's sale or death to today's poultry count", () => {
+    const tomorrow = dateOffset(getNairobiToday(), 1);
+    const death = event("death-tomorrow", "death", 3, tomorrow);
+    const sale = event("sale-tomorrow", "sale", 4, tomorrow);
+
+    assert.equal(populationAtDate(20, [death]), 20);
+    assert.equal(populationAtDate(20, [sale]), 20);
+    assert.equal(populationAtDate(20, [death], tomorrow), 17);
+    assert.equal(populationAtDate(20, [sale], tomorrow), 16);
+  });
+
+  it("counts a population event dated today in today's count", () => {
+    const today = getNairobiToday();
+    assert.equal(populationAtDate(20, [event("death-today", "death", 3, today)]), 17);
+  });
+
+  it("keeps a cow active until its future sale date", () => {
+    const today = getNairobiToday();
+    const tomorrow = dateOffset(today, 1);
+    const sale = { ...event("sale-tomorrow", "sale", 1, tomorrow), species: "cattle" as const };
+
+    assert.equal(livestockStatusFromEvents([sale], today), "active");
+    assert.equal(livestockStatusFromEvents([sale], tomorrow), "sold");
+  });
+
   it("applies all same-day event changes together and rejects a negative day-end population", () => {
     const events = [event("a", "death", 24, "2026-01-02"), event("b", "addition", 5, "2026-01-02")];
     assert.equal(populationAtDate(20, events), 1);

@@ -183,7 +183,7 @@ function MortalityView() {
 
         {isCustom && (
           <div className="kf-filter-row">
-            <input type="date" value={customFrom} max={customTo} onChange={(e) => setCustomFrom(e.target.value)} />
+            <input type="date" value={customFrom} max={customTo && customTo < today ? customTo : today} onChange={(e) => setCustomFrom(e.target.value)} />
             <span className="kf-muted kf-small">to</span>
             <input type="date" value={customTo} min={customFrom} max={today} onChange={(e) => setCustomTo(e.target.value)} />
           </div>

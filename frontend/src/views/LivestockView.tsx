@@ -55,7 +55,7 @@ export default function LivestockView() {
   const [productionRecords, setProductionRecords] = useState<ProductionRecord[]>([]);
   const [popEvents, setPopEvents] = useState<PopulationEvent[]>([]);
   const [productionAnimal, setProductionAnimal] = useState<LivestockAnimal | null>(null);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [ageSortOrder, setAgeSortOrder] = useState<"asc" | "desc">("desc"); // desc = oldest first
@@ -695,7 +695,9 @@ export default function LivestockView() {
             />
           }
         >
-          {filteredAnimals.length === 0 ? (
+          {loading ? (
+            <EmptyState title="Loading livestock records…" description="Fetching records from database." />
+          ) : filteredAnimals.length === 0 ? (
             <EmptyState
               icon={<Beef size={26} />}
               title="No cattle found"

@@ -55,6 +55,7 @@ import {
   logout,
   googleSignIn,
 } from "./services/authService";
+import { getLocalDateString } from "./utils/datePeriod";
 
 // Extend window for Google Identity Services
 declare global {
@@ -287,7 +288,7 @@ function App() {
         );
         setTotalPoultryBirds(survivors.totalPoultryBirds);
         setTotalLivestockActive(survivors.totalLivestockAnimals);
-        const today = new Date().toISOString().slice(0, 10);
+        const today = getLocalDateString();
         const overdue = vacData.filter(v => v.status !== "completed" && v.dateDue && v.dateDue.slice(0, 10) < today);
         setOverdueVacCount(overdue.length);
       } catch (error) {

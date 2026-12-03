@@ -40,6 +40,13 @@ async function apiRequest<T>(
   });
   const data = await response.json();
   if (!response.ok) {
+    const futureDateRejected = Array.isArray(data.details) && data.details.some(
+      (detail: { message?: unknown }) =>
+        typeof detail.message === "string" && /date cannot be in the future/i.test(detail.message),
+    );
+    if (futureDateRejected) {
+      throw new Error("Choose today or an earlier date.");
+    }
     throw new Error(data.error || "Request failed.");
   }
   return data;

@@ -835,8 +835,9 @@ export default function FeedingView() {
           <form onSubmit={handleSubmit} className="kf-form">
             <div className="kf-form-grid">
               {/* 1. Animal Type */}
-              <Field label="Animal Type" required hint="Changing animal type resets group and feed type">
+              <Field label="Animal Type" htmlFor="feeding-animal-type" required hint="Changing animal type resets group and feed type">
                 <select
+                  id="feeding-animal-type"
                   value={animalType}
                   onChange={(e) => handleAnimalTypeChange(e.target.value as "Poultry" | "Cattle")}
                   className="kf-input"
@@ -891,8 +892,9 @@ export default function FeedingView() {
               />
 
               {/* 4. Quantity */}
-              <Field label="Quantity" required>
+              <Field label="Quantity" htmlFor="feeding-quantity" required>
                 <input
+                  id="feeding-quantity"
                   type="number"
                   className="kf-input"
                   min="0"
@@ -905,8 +907,9 @@ export default function FeedingView() {
               </Field>
 
               {/* 5. Unit (Defaulted from feed type default_unit) */}
-              <Field label="Unit" required hint="Defaulted from feed type, editable">
+              <Field label="Unit" htmlFor="feeding-unit" required hint="Defaulted from feed type, editable">
                 <select
+                  id="feeding-unit"
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   className="kf-input"
@@ -921,19 +924,22 @@ export default function FeedingView() {
               </Field>
 
               {/* 6. Date (Must be active date) */}
-              <Field label="Date" required hint="Must be a date when the selected animal/flock was active">
+              <Field label="Date" htmlFor="feeding-date" required hint="Must be a date when the selected animal/flock was active">
                 <input
+                  id="feeding-date"
                   type="date"
                   className="kf-input"
                   value={date}
+                  max={todayStr}
                   onChange={(e) => setDate(e.target.value)}
                   required
                 />
               </Field>
 
               {/* Cost */}
-              <Field label="Cost (KES)">
+              <Field label="Cost (KES)" htmlFor="feeding-cost">
                 <input
+                  id="feeding-cost"
                   type="number"
                   className="kf-input"
                   min="0"
@@ -961,8 +967,9 @@ export default function FeedingView() {
               />
             </div>
 
-            <Field label="Notes (Optional)" className="kf-field--full">
+            <Field label="Notes (Optional)" htmlFor="feeding-notes" className="kf-field--full">
               <input
+                id="feeding-notes"
                 type="text"
                 className="kf-input"
                 placeholder="e.g. Morning ration, supplemented with minerals"

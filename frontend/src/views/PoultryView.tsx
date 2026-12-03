@@ -54,7 +54,7 @@ export default function PoultryView() {
   const [productionRecords, setProductionRecords] = useState<ProductionRecord[]>([]);
   const [popEvents, setPopEvents] = useState<PopulationEvent[]>([]);
   const [productionBatch, setProductionBatch] = useState<PoultryBatch | null>(null);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [filterStage, setFilterStage] = useState<string>("all");
   const [ageSortOrder, setAgeSortOrder] = useState<"asc" | "desc">("desc"); // desc = oldest first
@@ -677,7 +677,9 @@ export default function PoultryView() {
             />
           }
         >
-          {filteredPoultry.length === 0 ? (
+          {loading ? (
+            <EmptyState title="Loading poultry records…" description="Fetching records from database." />
+          ) : filteredPoultry.length === 0 ? (
             <EmptyState
               icon={<Bird size={26} />}
               title="No chicken batches found"

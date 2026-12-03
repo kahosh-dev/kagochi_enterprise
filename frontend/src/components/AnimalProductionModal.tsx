@@ -774,6 +774,7 @@ export default function AnimalProductionModal({
                   id="modal-prod-date"
                   type="date"
                   value={date}
+                  max={todayStr}
                   onChange={(e) => setDate(e.target.value)}
                   required
                 />

@@ -7,8 +7,6 @@ import {
   getNairobiToday,
 } from "./age.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function isRealDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
@@ -16,7 +14,7 @@ function isRealDate(value: string): boolean {
 
 /*
  * Dates are stored as YYYY-MM-DD. A full ISO timestamp is accepted and cut to
- * its date part. One day of tolerance allows for time-zone differences.
+ * its date part. Population and farm records cannot be dated after today in Nairobi.
  */
 export const isoDate = z.preprocess(
   (value) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value) ? value.slice(0, 10) : value),
@@ -26,7 +24,7 @@ export const isoDate = z.preprocess(
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date format YYYY-MM-DD.")
     .refine(isRealDate, "Enter a real calendar date.")
     .refine((value) => value >= "2000-01-01", "Date is too far in the past.")
-    .refine((value) => new Date(`${value}T00:00:00Z`).getTime() <= Date.now() + DAY_MS, "Date cannot be in the future.")
+    .refine((value) => value <= getNairobiToday(), "Date cannot be in the future.")
 );
 
 export const futureOrPastIsoDate = z.preprocess(

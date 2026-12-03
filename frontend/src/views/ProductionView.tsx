@@ -61,7 +61,7 @@ export default function ProductionView() {
   const [records, setRecords] = useState<ProductionRecord[]>([]);
   const [poultryBatches, setPoultryBatches] = useState<PoultryBatch[]>([]);
   const [livestockList, setLivestockList] = useState<LivestockAnimal[]>([]);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("all");
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string } | null>(null);
@@ -669,6 +669,10 @@ export default function ProductionView() {
           </span>
         </div>
 
+        {loading ? (
+          <EmptyState title="Loading production records…" description="Fetching records from database." />
+        ) : (
+          <>
         {/* 1. FARM PRODUCTION SUMMARY (OVERVIEW) */}
         {(activeTab === "all" || activeTab === "records") && (
           <Panel
@@ -1124,6 +1128,8 @@ export default function ProductionView() {
             )}
           </Panel>
         )}
+          </>
+        )}
       </div>
 
       {/* INDIVIDUAL ANIMAL / BATCH PRODUCTION MODAL */}
@@ -1244,6 +1250,7 @@ export default function ProductionView() {
                 id="gen-date"
                 type="date"
                 value={formDate}
+                max={todayStr}
                 onChange={(e) => setFormDate(e.target.value)}
                 required
               />

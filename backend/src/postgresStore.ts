@@ -13,6 +13,7 @@ import type {
 } from "./store.js";
 import { DEFAULT_VACCINES } from "./vaccineDefaults.js";
 import { DEFAULT_FEED_TYPES } from "./feedTypeDefaults.js";
+import { getNairobiToday } from "./age.js";
 import { hasNonNegativePopulation, livestockStatusFromEvents, populationAtDate, type PopulationEventLike } from "./population.js";
 
 function getPool() {
@@ -369,12 +370,12 @@ export const postgresStore: FarmStore = {
         [ownerId, data.species, data.target_id],
       );
       if (!options.allowSnapshotReconciliation) {
-        if (data.species === "poultry" && Number((await client.query<{ current_count: number }>(`SELECT current_count FROM poultry_batches WHERE id = $1 AND owner_id = $2`, [data.target_id, ownerId])).rows[0]?.current_count ?? 0) !== populationAtDate(initialCount, existing.rows)) {
+        if (data.species === "poultry" && Number((await client.query<{ current_count: number }>(`SELECT current_count FROM poultry_batches WHERE id = $1 AND owner_id = $2`, [data.target_id, ownerId])).rows[0]?.current_count ?? 0) !== populationAtDate(initialCount, existing.rows, getNairobiToday())) {
           throw new Error("POPULATION_SNAPSHOT_REQUIRES_BACKFILL");
         }
         if (data.species === "cattle") {
           const status = (await client.query<{ status: string }>(`SELECT status FROM livestock WHERE id = $1 AND owner_id = $2`, [data.target_id, ownerId])).rows[0]?.status ?? "active";
-          if (status !== livestockStatusFromEvents(existing.rows)) throw new Error("POPULATION_SNAPSHOT_REQUIRES_BACKFILL");
+          if (status !== livestockStatusFromEvents(existing.rows, getNairobiToday())) throw new Error("POPULATION_SNAPSHOT_REQUIRES_BACKFILL");
         }
       }
       const proposed: PopulationEventLike[] = [...existing.rows, { id, event_type: data.event_type, count: data.count, date: data.date }];
@@ -389,11 +390,11 @@ export const postgresStore: FarmStore = {
          VALUES ($1, $2, $3, 'create', $2, $4, $5, $6)`,
         [crypto.randomUUID(), ownerId, id, new Date().toISOString(), JSON.stringify({}), JSON.stringify(data)],
       );
-      const liveCount = Math.max(0, populationAtDate(initialCount, proposed));
+      const liveCount = Math.max(0, populationAtDate(initialCount, proposed, getNairobiToday()));
       if (data.species === "poultry") {
         await client.query(`UPDATE poultry_batches SET current_count = $1 WHERE id = $2 AND owner_id = $3`, [liveCount, data.target_id, ownerId]);
       } else {
-        await client.query(`UPDATE livestock SET status = $1 WHERE id = $2 AND owner_id = $3`, [livestockStatusFromEvents(proposed), data.target_id, ownerId]);
+        await client.query(`UPDATE livestock SET status = $1 WHERE id = $2 AND owner_id = $3`, [livestockStatusFromEvents(proposed, getNairobiToday()), data.target_id, ownerId]);
       }
       await client.query("COMMIT");
     } catch (error) {
@@ -436,10 +437,10 @@ export const postgresStore: FarmStore = {
       if (!hasNonNegativePopulation(initialCount, remainingEvents)) throw new Error("NEGATIVE_POPULATION");
       if (row.species === "poultry") {
         const current = Number((await client.query<{ current_count: number }>(`SELECT current_count FROM poultry_batches WHERE id = $1 AND owner_id = $2`, [row.target_id, ownerId])).rows[0]?.current_count ?? 0);
-        if (current !== populationAtDate(initialCount, ledgerBefore.rows)) throw new Error("POPULATION_SNAPSHOT_REQUIRES_BACKFILL");
+        if (current !== populationAtDate(initialCount, ledgerBefore.rows, getNairobiToday())) throw new Error("POPULATION_SNAPSHOT_REQUIRES_BACKFILL");
       } else {
         const status = (await client.query<{ status: string }>(`SELECT status FROM livestock WHERE id = $1 AND owner_id = $2`, [row.target_id, ownerId])).rows[0]?.status ?? "active";
-        if (status !== livestockStatusFromEvents(ledgerBefore.rows)) throw new Error("POPULATION_SNAPSHOT_REQUIRES_BACKFILL");
+        if (status !== livestockStatusFromEvents(ledgerBefore.rows, getNairobiToday())) throw new Error("POPULATION_SNAPSHOT_REQUIRES_BACKFILL");
       }
       const deleted = await client.query(`DELETE FROM population_events WHERE id = $1 AND owner_id = $2`, [id, ownerId]);
       await client.query(
@@ -448,9 +449,9 @@ export const postgresStore: FarmStore = {
         [crypto.randomUUID(), ownerId, id, action, new Date().toISOString(), JSON.stringify(row), JSON.stringify({})],
       );
       if (row.species === "poultry") {
-        await client.query(`UPDATE poultry_batches SET current_count = $1 WHERE id = $2 AND owner_id = $3`, [Math.max(0, populationAtDate(initialCount, remainingEvents)), row.target_id, ownerId]);
+        await client.query(`UPDATE poultry_batches SET current_count = $1 WHERE id = $2 AND owner_id = $3`, [Math.max(0, populationAtDate(initialCount, remainingEvents, getNairobiToday())), row.target_id, ownerId]);
       } else {
-        await client.query(`UPDATE livestock SET status = $1 WHERE id = $2 AND owner_id = $3`, [livestockStatusFromEvents(remainingEvents), row.target_id, ownerId]);
+        await client.query(`UPDATE livestock SET status = $1 WHERE id = $2 AND owner_id = $3`, [livestockStatusFromEvents(remainingEvents, getNairobiToday()), row.target_id, ownerId]);
       }
       await client.query("COMMIT");
       return result(deleted.rowCount);

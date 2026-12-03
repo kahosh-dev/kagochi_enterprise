@@ -352,7 +352,7 @@ export function computeLiveCountOnDate(
   asOfDate: string,
 ): number {
   const filtered = events.filter((e) => e.date.slice(0, 10) <= asOfDate.slice(0, 10));
-  return Math.max(0, populationAtDate(initialCount, filtered));
+  return Math.max(0, populationAtDate(initialCount, filtered, asOfDate.slice(0, 10)));
 }
 
 /**

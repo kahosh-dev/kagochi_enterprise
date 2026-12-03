@@ -161,7 +161,7 @@ export function summarizePopulation(records: FarmRecords, thresholds: Thresholds
     const initial = positiveNumber(row.initial_count) ?? 0;
     const events = eventsByTarget.get(`poultry:${String(row.id ?? "")}`) ?? [];
     const current = events.length > 0
-      ? Math.max(0, populationAtDate(initial, events))
+      ? Math.max(0, populationAtDate(initial, events, getNairobiToday()))
       : positiveNumber(row.current_count) ?? 0;
     const losses = Math.max(initial - current, 0);
     const hatchDate = row.hatch_date ? String(row.hatch_date).slice(0, 10) : "";
@@ -214,7 +214,7 @@ export function summarizePopulation(records: FarmRecords, thresholds: Thresholds
 
   const activeLivestock = records.livestock.filter((row) => {
     const events = eventsByTarget.get(`cattle:${String(row.id ?? "")}`) ?? [];
-    if (events.length > 0) return populationAtDate(1, events) > 0;
+    if (events.length > 0) return populationAtDate(1, events, getNairobiToday()) > 0;
     return !["sold", "deceased", "transferred"].includes(key(row.status));
   });
   for (const row of activeLivestock) {
@@ -788,6 +788,7 @@ export function buildSurvivorSummary(
   events: PopulationEventRaw[],
   poultryBatches: Row[],
   livestock: Row[],
+  asOfDate = getNairobiToday(),
 ): {
   targets: SurvivorTarget[];
   totalPoultryBirds: number;
@@ -809,7 +810,7 @@ export function buildSurvivorSummary(
     additions: number; transfersIn: number; deaths: number; sales: number; transfersOut: number;
   }>();
 
-  for (const ev of events) {
+  for (const ev of events.filter((event) => event.date.slice(0, 10) <= asOfDate)) {
     const key = ev.target_id;
     if (!targetMap.has(key)) {
       targetMap.set(key, { targetId: key, targetName: ev.target_name, species: ev.species,

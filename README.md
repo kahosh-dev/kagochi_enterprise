@@ -9,7 +9,7 @@ viewing unit-safe analytics for a chosen period, transparent rule-based checks, 
 
 | Part | Technology | Folder |
 |---|---|---|
-| Frontend | React 19, TypeScript, Vite 8, React Router 7 | `frontend/` |
+| Frontend | React 19, TypeScript, Vite 8 (state-based single-page navigation) | `frontend/` |
 | Backend API | Node.js, Express 5, TypeScript (run with `tsx`), Zod validation | `backend/` |
 | Database | SQLite (`better-sqlite3`), file `backend/src/kagochi.db` | `backend/src/database.ts` |
 | AI | Groq-compatible API, Gemini SDK, optional Anthropic API; called **only** from the backend | `backend/src/aiProvider.ts` |
@@ -32,8 +32,7 @@ npm install
 ## 3. Configure the backend
 
 ```bash
-cd backend
-cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+cp .env.example backend/.env        # Windows PowerShell: Copy-Item .env.example backend/.env
 ```
 
 Edit `backend/.env`:
@@ -42,8 +41,9 @@ Edit `backend/.env`:
   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 - `AI_PROVIDER_PRIMARY` (default `groq`) and `AI_PROVIDER_FALLBACK` (default `gemini`) select the Farm Assistant provider order.
 - Add `GROQ_API_KEY` for Groq (recommended primary) and/or `GEMINI_API_KEY` for Gemini fallback. `ANTHROPIC_API_KEY` enables the optional Anthropic provider. The separate Farm Performance Review endpoint currently uses Gemini, so set `GEMINI_API_KEY` to enable it.
-- `GROQ_MODEL`, `GEMINI_MODEL`, and `ANTHROPIC_MODEL` override model IDs without code edits. Defaults and local configuration are in `backend/.env.example`.
-- On Render, configure `GROQ_API_KEY`, `AI_PROVIDER_PRIMARY=groq`, `AI_PROVIDER_FALLBACK=gemini`, and `GROQ_MODEL`. Add `GEMINI_API_KEY` if Gemini fallback should be available. Never expose provider keys in Vercel/frontend variables.
+- `GROQ_MODEL`, `GEMINI_MODEL`, and `ANTHROPIC_MODEL` override model IDs without code edits. Defaults and local configuration are in the root `.env.example`.
+- On Render, configure `DATABASE_URL` with the Neon PostgreSQL connection string; it is required in production. Also configure `GROQ_API_KEY`, `AI_PROVIDER_PRIMARY=groq`, `AI_PROVIDER_FALLBACK=gemini`, and `GROQ_MODEL`. Add `GEMINI_API_KEY` if Gemini fallback should be available. Never expose provider keys in Vercel/frontend variables.
+- Google sign-in is available for existing Kagochi accounts when `GOOGLE_CLIENT_ID` is set on the backend and `VITE_GOOGLE_CLIENT_ID` is set for the frontend deployment.
 - Neon PostgreSQL connections use TLS certificate and hostname verification (`sslmode=verify-full`); the backend normalizes remote `DATABASE_URL` values accordingly.
 
 `backend/.env` and `*.db` files are ignored by git. **Never commit them.**
@@ -149,12 +149,10 @@ The whole database is one file: `backend/src/kagochi.db` (plus `-wal`/`-shm` fil
    results (`backend/src/analytics.ts`).
 5. Farm Assistant routes each question to a compact, owner-scoped summary for its intent and date period. Simple factual questions use database templates; explanations use the configured AI provider chain and replies are sanitized to plain text.
 
-See `docs/` for the audit report, security notes and Chapter 4/5 material.
-
 ## 10. Known limitations
 
 - Single SQLite file on one server: no automatic backups, replication or encryption at rest.
-- No password-reset email, no multi-factor authentication, no Google sign-in (removed because it was not verified).
+- No password-reset email or multi-factor authentication.
 - Revenue/profit are not calculated because sales and prices are not recorded.
 - Rule thresholds (`DEFAULT_THRESHOLDS` in `backend/src/analytics.ts`) are management prompts, not veterinary standards.
 - AI answers can be wrong; the AI is not trained on farm data — it is an external API that receives a summary.

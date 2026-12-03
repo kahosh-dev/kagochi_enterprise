@@ -8,6 +8,7 @@ const { createApp } = await import("../src/app.js");
 const store = await import("../src/database.js");
 const { sqliteStore } = await import("../src/sqliteStore.js");
 const { hashPassword } = await import("../src/auth.js");
+const { getNairobiToday } = await import("../src/age.js");
 
 const PASSWORD = "Correct-horse-42";
 const fakeAi = new FakeAi();
@@ -30,6 +31,12 @@ async function loginAgent(email: string) {
 let alice: ReturnType<typeof request.agent>;
 let bob: ReturnType<typeof request.agent>;
 let admin: ReturnType<typeof request.agent>;
+
+function dateOffset(date: string, days: number): string {
+  const result = new Date(`${date}T00:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+}
 
 before(async () => {
   await makeUser("alice@example.com");
@@ -140,7 +147,7 @@ describe("farm records", () => {
     const blocked = await alice.post("/api/farm/production").send({
       type: "eggs", quantity: 1, unit: "trays", date: today, targetId: juvenile.body.id,
     });
-    assert.equal(blocked.status, 400);
+    assert.equal(blocked.status, 422);
     assert.match(blocked.body.error, /Hatch date|stage/i);
 
     const adult = await alice.post("/api/farm/poultry").send({
@@ -156,7 +163,7 @@ describe("farm records", () => {
     const crossOwner = await bob.post("/api/farm/production").send({
       type: "eggs", quantity: 1, unit: "trays", date: today, targetId: adult.body.id,
     });
-    assert.equal(crossOwner.status, 400);
+    assert.equal(crossOwner.status, 422);
     assert.match(crossOwner.body.error, /not found/i);
   });
 
@@ -169,7 +176,7 @@ describe("farm records", () => {
     const denied = await alice.post("/api/farm/production").send({
       type: "milk", quantity: 1, unit: "litres", date: today, targetId: heifer.body.id,
     });
-    assert.equal(denied.status, 400);
+    assert.equal(denied.status, 422);
     assert.match(denied.body.error, /calved|eligible|heifer/i);
 
     const cow = await alice.post("/api/farm/livestock").send({
@@ -181,6 +188,24 @@ describe("farm records", () => {
       type: "milk", quantity: 1, unit: "litres", date: today, targetId: cow.body.id,
     });
     assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
+  });
+
+  it("rejects invalid population, survivor, and mortality query parameters", async () => {
+    const invalidPopulationEvents = await alice.get("/api/farm/population-events?species=sheep");
+    assert.equal(invalidPopulationEvents.status, 400);
+    assert.ok(invalidPopulationEvents.body.details.length > 0);
+
+    const invalidSurvivors = await alice.get(`/api/farm/survivor-summary?targetId=${"x".repeat(101)}`);
+    assert.equal(invalidSurvivors.status, 400);
+    assert.ok(invalidSurvivors.body.details.length > 0);
+
+    const invalidMortalityDate = await alice.get("/api/farm/mortality-summary?from=2026-02-30");
+    assert.equal(invalidMortalityDate.status, 400);
+    assert.ok(invalidMortalityDate.body.details.length > 0);
+
+    const invalidMortalityPeriod = await alice.get("/api/farm/mortality-summary?period=fortnightly");
+    assert.equal(invalidMortalityPeriod.status, 400);
+    assert.ok(invalidMortalityPeriod.body.details.length > 0);
   });
 
   it("treats population events as the ledger and recalculates snapshots on undo/delete", async () => {
@@ -203,6 +228,79 @@ describe("farm records", () => {
     const undo = await alice.post(`/api/farm/population-events/${event.body.id}/undo`);
     assert.equal(undo.status, 200);
     assert.equal((await alice.get("/api/farm/poultry")).body.poultry[0].current_count, 20);
+  });
+
+  it("keeps tomorrow's population events out of current projections across farm views", async () => {
+    const todayNairobi = getNairobiToday();
+    const tomorrowNairobi = dateOffset(todayNairobi, 1);
+    const yesterdayNairobi = dateOffset(todayNairobi, -1);
+    const batch = await alice.post("/api/farm/poultry").send({
+      breed: "Future event flock", purpose: "Layers", initialCount: 20, currentCount: 20,
+      hatchDate: "2025-01-01", dateAdded: yesterdayNairobi,
+    });
+    assert.equal(batch.status, 201, JSON.stringify(batch.body));
+    const cow = await alice.post("/api/farm/livestock").send({
+      name: "Future sale cow", type: "Cattle", breed: "Friesian", sex: "female",
+      ageYears: 3, dateOfBirth: "2023-01-01", dateAdded: yesterdayNairobi,
+    });
+    assert.equal(cow.status, 201, JSON.stringify(cow.body));
+
+    const baselineDashboard = await alice.get(`/api/farm/summary?days=1&to=${todayNairobi}`);
+    const baselinePoultry = await alice.get("/api/farm/poultry");
+    const baselineLivestock = await alice.get("/api/farm/livestock");
+    const baselineSurvivors = await alice.get("/api/farm/survivor-summary");
+    const baselinePopulation = baselineDashboard.body.summary.population;
+
+    const ownerId = store.findUserByEmail("alice@example.com")!.id;
+    store.createPopulationEvent(crypto.randomUUID(), ownerId, {
+      species: "poultry", target_id: batch.body.id, target_name: "Future event flock",
+      event_type: "death", count: 3, date: tomorrowNairobi, reason: "", notes: "",
+    });
+    store.createPopulationEvent(crypto.randomUUID(), ownerId, {
+      species: "cattle", target_id: cow.body.id, target_name: "Future sale cow",
+      event_type: "sale", count: 1, date: tomorrowNairobi, reason: "", notes: "",
+    });
+
+    const dashboard = await alice.get(`/api/farm/summary?days=1&to=${todayNairobi}`);
+    const poultry = await alice.get("/api/farm/poultry");
+    const livestock = await alice.get("/api/farm/livestock");
+    const survivors = await alice.get("/api/farm/survivor-summary");
+    const mortality = await alice.get(`/api/farm/mortality-summary?from=${todayNairobi}&to=${todayNairobi}&species=poultry&targetId=${batch.body.id}`);
+    const assistant = await alice.post("/api/farm-chat").send({
+      question: "How many poultry birds are alive today?",
+      periodDays: 1,
+    });
+
+    const dashboardPopulation = dashboard.body.summary.population;
+    assert.equal(dashboardPopulation.poultry.currentBirds, baselinePopulation.poultry.currentBirds);
+    assert.equal(dashboardPopulation.livestock.animalCount, baselinePopulation.livestock.animalCount);
+    assert.equal(poultry.body.poultry.find((row: { id: string }) => row.id === batch.body.id).current_count, 20);
+    assert.equal(livestock.body.livestock.find((row: { id: string }) => row.id === cow.body.id).status, "active");
+    assert.equal(baselinePoultry.body.poultry.find((row: { id: string }) => row.id === batch.body.id).current_count, 20);
+    assert.equal(baselineLivestock.body.livestock.find((row: { id: string }) => row.id === cow.body.id).status, "active");
+    assert.equal(survivors.body.totalPoultryBirds, baselineSurvivors.body.totalPoultryBirds);
+    assert.equal(survivors.body.totalLivestockAnimals, baselineSurvivors.body.totalLivestockAnimals);
+    assert.equal(survivors.body.targets.find((target: { targetId: string }) => target.targetId === batch.body.id).survivors, 20);
+    assert.equal(survivors.body.targets.find((target: { targetId: string }) => target.targetId === cow.body.id).survivors, 1);
+    assert.equal(mortality.body.series[0].startPopulation, 20);
+    assert.equal(mortality.body.series[0].deaths, 0);
+    assert.equal(assistant.body.answer, `Current poultry: ${baselinePopulation.poultry.currentBirds}. Active livestock: ${baselinePopulation.livestock.animalCount}.`);
+  });
+
+  it("rejects a new population event dated after today in Nairobi", async () => {
+    const todayNairobi = getNairobiToday();
+    const batch = await alice.post("/api/farm/poultry").send({
+      breed: "Future validation flock", purpose: "Layers", initialCount: 10, currentCount: 10,
+      hatchDate: "2025-01-01", dateAdded: todayNairobi,
+    });
+    assert.equal(batch.status, 201, JSON.stringify(batch.body));
+
+    const tomorrowEvent = await alice.post("/api/farm/population-events").send({
+      species: "poultry", targetId: batch.body.id, targetName: "Future validation flock",
+      eventType: "death", count: 1, date: dateOffset(todayNairobi, 1),
+    });
+    assert.equal(tomorrowEvent.status, 400);
+    assert.ok(tomorrowEvent.body.details.some((detail: { field: string | null }) => detail.field === "date"));
   });
 
   it("rejects direct poultry-count edits, invalid targets, and event histories that go negative", async () => {

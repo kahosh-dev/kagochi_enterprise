@@ -32,7 +32,7 @@ export default function PerformanceView() {
   } = usePeriod();
 
   const [summary, setSummary] = useState<FarmSummaryData | null>(null);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
   async function fetchReport() {
@@ -139,6 +139,10 @@ export default function PerformanceView() {
 
       {errorMsg && <ErrorBanner message={errorMsg} onRetry={fetchReport} />}
 
+      {loading ? (
+        <EmptyState title="Loading performance report…" description="Calculating farm analytics." />
+      ) : (
+        <>
       {/* Financial summary cards */}
       <div className="kf-stat-grid">
         <StatCard
@@ -324,6 +328,8 @@ export default function PerformanceView() {
           />
         </div>
       </Panel>
+        </>
+      )}
     </main>
   );
 }

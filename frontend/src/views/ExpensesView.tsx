@@ -756,8 +756,9 @@ export default function ExpensesView() {
 
           <form onSubmit={handleSubmit} className="kf-form">
             <div className="kf-form-grid">
-              <Field label="Category" required>
+              <Field label="Category" htmlFor="cashflow-category" required>
                 <select
+                  id="cashflow-category"
                   className="kf-input"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -770,8 +771,9 @@ export default function ExpensesView() {
                 </select>
               </Field>
 
-              <Field label="Amount in KES" required>
+              <Field label="Amount in KES" htmlFor="cashflow-amount" required>
                 <input
+                  id="cashflow-amount"
                   type="number"
                   className="kf-input"
                   min="0"
@@ -783,11 +785,13 @@ export default function ExpensesView() {
                 />
               </Field>
 
-              <Field label="Transaction Date" required>
+              <Field label="Transaction Date" htmlFor="cashflow-date" required>
                 <input
+                  id="cashflow-date"
                   type="date"
                   className="kf-input"
                   value={date}
+                  max={todayStr}
                   onChange={(e) => setDate(e.target.value)}
                   required
                 />
@@ -795,8 +799,9 @@ export default function ExpensesView() {
 
               {activeTab === "income" && (
                 <>
-                  <Field label="Quantity (Optional)" hint="e.g. trays, litres, birds">
+                  <Field label="Quantity (Optional)" htmlFor="cashflow-quantity" hint="e.g. trays, litres, birds">
                     <input
+                      id="cashflow-quantity"
                       type="number"
                       className="kf-input"
                       placeholder="e.g. 25"
@@ -804,8 +809,9 @@ export default function ExpensesView() {
                       onChange={(e) => setQuantity(e.target.value)}
                     />
                   </Field>
-                  <Field label="Unit (Optional)">
+                  <Field label="Unit (Optional)" htmlFor="cashflow-unit">
                     <input
+                      id="cashflow-unit"
                       type="text"
                       className="kf-input"
                       placeholder="e.g. trays, litres, pcs"
@@ -817,8 +823,9 @@ export default function ExpensesView() {
               )}
             </div>
 
-            <Field label="Description / Notes" required className="kf-field--full">
+            <Field label="Description / Notes" htmlFor="cashflow-description" required className="kf-field--full">
               <input
+                id="cashflow-description"
                 type="text"
                 className="kf-input"
                 placeholder={

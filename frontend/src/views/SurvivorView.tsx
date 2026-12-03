@@ -11,6 +11,7 @@ import {
 } from "../services/storage";
 import { Plus, Trash2, AlertTriangle } from "lucide-react";
 import { PageHeader, Panel, StatCard, Button, IconButton, ErrorBanner } from "../components/ui";
+import { getLocalDateString } from "../utils/datePeriod";
 
 const EVENT_LABELS: Record<string, string> = {
   addition:     "Birds/animals added",
@@ -39,7 +40,7 @@ function SurvivorView() {
   const [formTargetName, setFormTargetName] = useState("");
   const [formEventType, setFormEventType] = useState<PopulationEvent["eventType"]>("addition");
   const [formCount, setFormCount] = useState(1);
-  const [formDate, setFormDate] = useState(new Date().toISOString().slice(0, 10));
+  const [formDate, setFormDate] = useState(getLocalDateString());
   const [formReason, setFormReason] = useState("");
   const [formNotes, setFormNotes] = useState("");
   const [formSubmitting, setFormSubmitting] = useState(false);
@@ -271,7 +272,7 @@ function SurvivorView() {
                   <input
                     type="date"
                     value={formDate}
-                    max={new Date().toISOString().slice(0, 10)}
+                    max={getLocalDateString()}
                     onChange={(e) => setFormDate(e.target.value)}
                     required
                   />
