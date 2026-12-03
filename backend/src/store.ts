@@ -29,12 +29,12 @@ export const resourceTables = {
   },
   meat_production: {
     table: "meat_production",
-    columns: ["target_id", "target_name", "species", "date", "count_harvested", "total_weight_kg", "average_weight_kg", "selling_price_per_kg", "total_revenue", "destination", "notes"],
+    columns: ["target_id", "target_name", "species", "date", "count_harvested", "total_weight_kg", "average_weight_kg", "selling_price_per_kg", "total_revenue", "destination", "notes", "event_id", "idempotency_key"],
     dateColumn: "date",
   },
   calving_events: {
     table: "calving_events",
-    columns: ["dam_id", "dam_name", "calf_id", "calf_name", "calf_sex", "calving_date", "calving_ease", "notes", "created_at"],
+    columns: ["dam_id", "dam_name", "calf_id", "calf_name", "calf_sex", "calf_ids", "calving_date", "calving_ease", "notes", "created_at"],
     dateColumn: "calving_date",
   },
   production: {
@@ -105,6 +105,36 @@ export interface PopulationEventRow {
   notes: string;
 }
 
+export interface CalfRegistration {
+  name: string;
+  tag: string;
+  sex: "female" | "male";
+  outcome: "alive" | "stillborn";
+}
+
+export interface CalvingInput {
+  dam_id: string;
+  calving_date: string;
+  calving_ease: string;
+  notes: string;
+  created_at: string;
+  calves: CalfRegistration[];
+}
+
+export interface HarvestInput {
+  target_id: string;
+  target_name: string;
+  species: "poultry" | "cattle";
+  date: string;
+  count_harvested: number;
+  total_weight_kg: number;
+  average_weight_kg: number;
+  selling_price_per_kg: number;
+  total_revenue: number;
+  destination: string;
+  notes: string;
+}
+
 export interface FarmStore {
   executeInTransaction<T>(callback: (client: any) => Promise<T>): Promise<T>;
   findUserByEmail(email: string): Promise<UserRow | undefined>;
@@ -169,4 +199,9 @@ export interface FarmStore {
     options?: { allowSnapshotReconciliation?: boolean },
   ): Promise<void>;
   deletePopulationEvent(id: string, ownerId: string, action?: "delete" | "undo"): Promise<StoreResult>;
+  recordCalving(id: string, ownerId: string, data: CalvingInput): Promise<StoreResult>;
+  deleteCalving(id: string, ownerId: string): Promise<StoreResult>;
+  recordHarvest(id: string, ownerId: string, data: HarvestInput, idempotencyKey: string): Promise<{ id: string; replayed: boolean }>;
+  updateHarvest(id: string, ownerId: string, data: HarvestInput): Promise<StoreResult>;
+  deleteHarvest(id: string, ownerId: string): Promise<StoreResult>;
 }

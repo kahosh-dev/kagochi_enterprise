@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgres://kagochi_test:local_test_password@localhost:5432/kagochi_test
+      JWT_SECRET: ci-test-signing-key-not-for-production
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kagochi_test
+          POSTGRES_PASSWORD: local_test_password
+          POSTGRES_DB: kagochi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kagochi_test -d kagochi_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+      - name: Backend typecheck
+        run: npm run typecheck
+        working-directory: backend
+      - name: Backend tests
+        run: npm test
+        working-directory: backend
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: Frontend typecheck
+        run: npx tsc -b --pretty false
+        working-directory: frontend
+      - name: Frontend lint
+        run: npm run lint
+        working-directory: frontend
+      - name: Frontend overflow check
+        run: npm run check:overflow
+        working-directory: frontend
+      - name: Frontend build
+        run: npm run build
+        working-directory: frontend

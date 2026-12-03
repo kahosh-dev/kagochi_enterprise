@@ -37,7 +37,7 @@ import {
 import { type AiClient, buildAdvicePrompt, createGeminiClient } from "./ai.js";
 import { generateAnswer, sanitizeToPlainText, type AiMessage } from "./aiProvider.js";
 import { buildAssistantContext, detectFarmIntent, type FarmIntent } from "./farmAssistant.js";
-import type { FarmStore, UserRow, ResourceName } from "./store.js";
+import type { CalvingInput, FarmStore, HarvestInput, UserRow, ResourceName } from "./store.js";
 import {
   buildFarmContextFromStore,
   loadFarmRecordsFromStore,
@@ -46,10 +46,11 @@ import {
 import { makePeriod, makeCustomPeriod, summarizeFarm, buildSurvivorSummary, buildMortaltySeries, addDays } from "./analytics.js";
 import { postgresStore } from "./postgresStore.js";
 import { sqliteStore } from "./sqliteStore.js";
-import { computeCattleStage, computePoultryStage, canAnimalRecordCalving } from "./stageEngine.js";
+import { computeCattleStage, computePoultryStage } from "./stageEngine.js";
 import { formatAnimalAge, getNairobiToday } from "./age.js";
-import { livestockStatusFromEvents, populationAtDate } from "./population.js";
+import { livestockInitialCount, livestockStatusFromEvents, populationAtDate } from "./population.js";
 import { computeLiveCountOnDate } from "./asOfDate.service.js";
+import { ReproductionError } from "./reproduction.js";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -80,6 +81,43 @@ function parse<T>(schema: ZodType<T>, body: unknown, res: Response, message: str
     return null;
   }
   return result.data;
+}
+
+function reproductionError(error: unknown, res: Response): boolean {
+  if (!(error instanceof ReproductionError)) return false;
+  if (error.code === "DAM_NOT_FOUND" || error.code === "HARVEST_TARGET_NOT_FOUND") {
+    res.status(404).json({ error: "The selected animal or batch was not found in your farm." });
+    return true;
+  }
+  if (error.code === "INVALID_RECORD") {
+    res.status(400).json({ error: "The record cannot be edited in that way." });
+    return true;
+  }
+  if (error.code === "CALVING_CALF_DEPENDENCIES") {
+    res.status(422).json({ error: error.message, dependencies: error.details });
+    return true;
+  }
+  if (error.code === "IDEMPOTENCY_KEY_CONFLICT") {
+    res.status(409).json({ error: "This idempotency key was already used for a different harvest request." });
+    return true;
+  }
+  if (error.code === "POPULATION_SNAPSHOT_REQUIRES_BACKFILL") {
+    res.status(409).json({ error: "This batch count does not match its population ledger. Reconcile the ledger before harvesting." });
+    return true;
+  }
+  const messages: Record<string, string> = {
+    DAM_CANNOT_CALVE: "Only a live female animal can calve on the requested date.",
+    CALVING_DATE_IN_FUTURE: "Calving date cannot be in the future in Nairobi.",
+    CALVING_BEFORE_MINIMUM_AGE: "The dam must be at least 15 months old to calve.",
+    CALVING_TOO_SOON: "This dam must have at least 150 days between calvings.",
+    CALVING_HAS_MILK: "This calving event cannot be deleted because milk records exist on or after its date.",
+    HARVEST_TARGET_INACTIVE: "The selected batch or animal has no live population on the harvest date.",
+    HARVEST_COUNT_INVALID: "Harvest count must be a positive whole number.",
+    HARVEST_EXCEEDS_LIVE_COUNT: "Harvest count cannot exceed the live population on the harvest date.",
+    HARVEST_BEFORE_TARGET: "Harvest date cannot be before the batch or animal was registered.",
+  };
+  res.status(422).json({ error: messages[error.code] ?? "The requested reproduction or harvest operation violates a farm rule." });
+  return true;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -129,6 +167,10 @@ async function productionEligibilityError(
   const targetId = String(data.targetId ?? "");
   if (!targetId) return null; // legacy group-level production remains supported.
   const date = String(data.date ?? "");
+  const priorRecord = existingRecordId
+    ? (await store.listRecords(resource, ownerId)).find((record) => record.id === existingRecordId)
+    : undefined;
+  const linkedEventId = isMeat ? String(priorRecord?.event_id ?? "") : "";
 
   // Permit edits that only preserve the original target/type/date; historical
   // records stay editable even when current eligibility rules differ.
@@ -143,7 +185,8 @@ async function productionEligibilityError(
   if (species === "poultry") {
     const target = (await store.listRecords("poultry", ownerId)).find((record) => record.id === targetId);
     if (!target) return "The selected poultry batch was not found in your farm.";
-    const events = (await store.listPopulationEvents(ownerId, "poultry")).filter((e) => e.target_id === targetId);
+    const events = (await store.listPopulationEvents(ownerId, "poultry"))
+      .filter((e) => e.target_id === targetId && e.id !== linkedEventId);
     const liveCountOnDate = events.length > 0
       ? computeLiveCountOnDate(Number(target.initial_count ?? 0), events, date)
       : Number(target.current_count ?? 0);
@@ -170,15 +213,21 @@ async function productionEligibilityError(
     const target = (await store.listRecords("livestock", ownerId)).find((record) => record.id === targetId);
     if (!target) return "The selected cattle animal was not found in your farm.";
     const events = (await store.listPopulationEvents(ownerId, "cattle")).filter(
-      (e) => e.target_id === targetId && e.date.slice(0, 10) <= date.slice(0, 10),
+      (e) => e.target_id === targetId && e.id !== linkedEventId && e.date.slice(0, 10) <= date.slice(0, 10),
     );
-    const statusOnDate = events.length > 0 ? livestockStatusFromEvents(events, date.slice(0, 10)) : String(target.status ?? "active");
+    const initialCount = livestockInitialCount(String(target.dam_id ?? ""), String(target.date_of_birth ?? ""), events, date.slice(0, 10));
+    const statusOnDate = events.length > 0 ? livestockStatusFromEvents(events, date.slice(0, 10), initialCount) : String(target.status ?? "active");
     if (isMeat) return statusOnDate === "active" ? null : `Animal was ${statusOnDate} on ${date}.`;
     const isCastrated = Boolean(Number(target.is_castrated ?? 0)) || String(target.category ?? "").toLowerCase() === "steer";
+    const calvings = (await store.listRecords("calving_events", ownerId))
+      .filter((event) => String(event.dam_id) === targetId);
+    const hasCalvedOnDate = calvings.some(
+      (event) => String(event.calving_date).slice(0, 10) <= date.slice(0, 10),
+    );
     const stage = computeCattleStage(
       String(target.date_of_birth ?? "") || null,
       String(target.sex ?? ""),
-      Boolean(Number(target.has_calved ?? 0)),
+      hasCalvedOnDate,
       statusOnDate,
       date,
       undefined,
@@ -208,7 +257,7 @@ export function createApp(options: AppOptions = {}) {
       },
       credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE"],
-      allowedHeaders: ["Content-Type"],
+      allowedHeaders: ["Content-Type", "Idempotency-Key"],
     })
   );
   app.use(express.json({ limit: "100kb" }));
@@ -435,6 +484,11 @@ export function createApp(options: AppOptions = {}) {
       if (resource === "poultry" || resource === "livestock") {
         const species = resource === "poultry" ? "poultry" : "cattle";
         const events = await store.listPopulationEvents(req.user!.id, species);
+        const calvedDams = resource === "livestock"
+          ? new Set((await store.listRecords("calving_events", req.user!.id))
+            .filter((event) => String(event.calving_date).slice(0, 10) <= getNairobiToday())
+            .map((event) => String(event.dam_id)))
+          : new Set<string>();
         const grouped = new Map<string, typeof events>();
         for (const event of events) {
           const list = grouped.get(event.target_id) ?? [];
@@ -471,13 +525,17 @@ export function createApp(options: AppOptions = {}) {
               tone: stageRes.tone,
             };
           }
-          const status = targetEvents.length > 0 ? livestockStatusFromEvents(targetEvents, getNairobiToday()) : String(record.status ?? "active");
+          const initialCount = livestockInitialCount(String(record.dam_id ?? ""), String(record.date_of_birth ?? ""), targetEvents);
+          const status = targetEvents.length > 0
+            ? livestockStatusFromEvents(targetEvents, getNairobiToday(), initialCount)
+            : String(record.status ?? "active");
           const dob = String(record.date_of_birth ?? "") || null;
+          const hasCalved = calvedDams.has(record.id);
           const isCastrated = Boolean(Number(record.is_castrated ?? 0)) || String(record.category ?? "").toLowerCase() === "steer";
           const stageRes = computeCattleStage(
             dob,
             String(record.sex ?? ""),
-            Boolean(Number(record.has_calved ?? 0)),
+            hasCalved,
             status,
             undefined,
             undefined,
@@ -486,6 +544,7 @@ export function createApp(options: AppOptions = {}) {
           return {
             ...record,
             status,
+            has_calved: hasCalved ? 1 : 0,
             computedStage: stageRes.stage,
             stageLabel: stageRes.stageLabel,
             ageText: dob ? formatAnimalAge(dob, "cattle").formatted : undefined,
@@ -520,34 +579,86 @@ export function createApp(options: AppOptions = {}) {
           return;
         }
       }
+      if (resource === "calving_events") {
+        const calving = data as {
+          damId: string; damName: string; calfId: string; calfName: string; calfSex: "female" | "male";
+          calvingDate: string; calvingEase: string; notes: string; createdAt?: string;
+          calves: { name: string; tag: string; sex: "female" | "male"; outcome: "alive" | "stillborn" }[];
+        };
+        const calves = Array.isArray(req.body?.calves)
+          ? calving.calves
+          : [{ name: calving.calfName, tag: calving.calfId, sex: calving.calfSex, outcome: "alive" as const }];
+        const id = crypto.randomUUID();
+        const input: CalvingInput = {
+          dam_id: calving.damId,
+          calving_date: calving.calvingDate,
+          calving_ease: calving.calvingEase,
+          notes: calving.notes,
+          created_at: calving.createdAt ?? getNairobiToday(),
+          calves,
+        };
+        try {
+          await store.recordCalving(id, req.user!.id, input);
+        } catch (error) {
+          if (reproductionError(error, res)) return;
+          throw error;
+        }
+        res.status(201).json({ message: `${label} saved.`, id });
+        return;
+      }
+      if (resource === "meat_production") {
+        const harvest = data as {
+          targetId: string; targetName: string; species: "poultry" | "cattle"; date: string;
+          countHarvested: number; totalWeightKg: number; averageWeightKg: number;
+          sellingPricePerKg: number; totalRevenue: number; destination: string; notes: string;
+        };
+        const idempotencyKey = req.get("Idempotency-Key")?.trim() ?? "";
+        if (idempotencyKey.length > 128) {
+          res.status(400).json({ error: "Idempotency-Key must be 128 characters or fewer." });
+          return;
+        }
+        const hasReplay = idempotencyKey && (await store.listRecords("meat_production", req.user!.id))
+          .some((record) => String(record.idempotency_key ?? "") === idempotencyKey);
+        if (!hasReplay) {
+          const eligibilityError = await productionEligibilityError(
+            store, resource, data as Record<string, unknown>, req.user!.id,
+          );
+          if (eligibilityError) {
+            res.status(422).json({ error: eligibilityError });
+            return;
+          }
+        }
+        const input: HarvestInput = {
+          target_id: harvest.targetId,
+          target_name: harvest.targetName,
+          species: harvest.species,
+          date: harvest.date,
+          count_harvested: harvest.countHarvested,
+          total_weight_kg: harvest.totalWeightKg,
+          average_weight_kg: harvest.averageWeightKg,
+          selling_price_per_kg: harvest.sellingPricePerKg,
+          total_revenue: harvest.totalRevenue,
+          destination: harvest.destination,
+          notes: harvest.notes,
+        };
+        try {
+          const recorded = await store.recordHarvest(crypto.randomUUID(), req.user!.id, input, idempotencyKey);
+          res.status(recorded.replayed ? 200 : 201).json({
+            message: recorded.replayed ? `${label} already recorded.` : `${label} saved.`,
+            id: recorded.id,
+          });
+        } catch (error) {
+          if (reproductionError(error, res)) return;
+          throw error;
+        }
+        return;
+      }
       const eligibilityError = await productionEligibilityError(
         store, resource, data as Record<string, unknown>, req.user!.id,
       );
       if (eligibilityError) {
         res.status(422).json({ error: eligibilityError });
         return;
-      }
-      if (resource === "calving_events") {
-        const calvingData = data as { damId: string; calvingDate: string };
-        const dam = (await store.listRecords("livestock", req.user!.id)).find((r) => r.id === calvingData.damId);
-        if (!dam) {
-          res.status(404).json({ error: "Dam not found in your herd." });
-          return;
-        }
-        const check = canAnimalRecordCalving(
-          String(dam.date_of_birth ?? "") || null,
-          String(dam.sex ?? ""),
-          Boolean(Number(dam.has_calved ?? 0)),
-          String(dam.status ?? "active"),
-        );
-        if (!check.allowed) {
-          res.status(422).json({ error: check.reason || "This animal cannot record a calving event." });
-          return;
-        }
-        await store.updateRecord("livestock", dam.id, req.user!.id, {
-          has_calved: 1,
-          category: "cow",
-        });
       }
       const id = crypto.randomUUID();
       await store.createRecord(resource, id, req.user!.id, toColumns(data as never));
@@ -566,6 +677,49 @@ export function createApp(options: AppOptions = {}) {
         `Invalid ${label.toLowerCase()} details.`,
       );
       if (!data) return;
+      if (resource === "calving_events") {
+        res.status(405).json({ error: "Calving events cannot be edited; delete and record the event again." });
+        return;
+      }
+      if (resource === "meat_production") {
+        const eligibilityError = await productionEligibilityError(
+          store, resource, data as Record<string, unknown>, req.user!.id, id.data,
+        );
+        if (eligibilityError) {
+          res.status(422).json({ error: eligibilityError });
+          return;
+        }
+        const harvest = data as {
+          targetId: string; targetName: string; species: "poultry" | "cattle"; date: string;
+          countHarvested: number; totalWeightKg: number; averageWeightKg: number;
+          sellingPricePerKg: number; totalRevenue: number; destination: string; notes: string;
+        };
+        const input: HarvestInput = {
+          target_id: harvest.targetId,
+          target_name: harvest.targetName,
+          species: harvest.species,
+          date: harvest.date,
+          count_harvested: harvest.countHarvested,
+          total_weight_kg: harvest.totalWeightKg,
+          average_weight_kg: harvest.averageWeightKg,
+          selling_price_per_kg: harvest.sellingPricePerKg,
+          total_revenue: harvest.totalRevenue,
+          destination: harvest.destination,
+          notes: harvest.notes,
+        };
+        try {
+          const updated = await store.updateHarvest(id.data, req.user!.id, input);
+          if (updated.changes === 0) {
+            res.status(404).json({ error: `${label} not found.` });
+            return;
+          }
+          res.json({ message: `${label} updated.` });
+        } catch (error) {
+          if (reproductionError(error, res)) return;
+          throw error;
+        }
+        return;
+      }
       const eligibilityError = await productionEligibilityError(
         store, resource, data as Record<string, unknown>, req.user!.id, id.data,
       );
@@ -577,6 +731,7 @@ export function createApp(options: AppOptions = {}) {
       if (resource === "poultry" || resource === "livestock") {
         const current = (await store.listRecords(resource, req.user!.id)).find((record) => record.id === id.data);
         if (current) {
+          if (resource === "livestock") values.has_calved = Number(current.has_calved ?? 0);
           const species = resource === "poultry" ? "poultry" : "cattle";
           const events = await store.listPopulationEvents(req.user!.id, species, id.data);
           if (resource === "poultry" && Number(values.initial_count) !== Number(current.initial_count)) {
@@ -598,7 +753,8 @@ export function createApp(options: AppOptions = {}) {
             }
             values.current_count = Math.max(0, populationAtDate(Number(current.initial_count), events, getNairobiToday()));
           } else if (resource === "livestock" && events.length > 0) {
-            values.status = livestockStatusFromEvents(events, getNairobiToday());
+            const initialCount = livestockInitialCount(String(current.dam_id ?? ""), String(current.date_of_birth ?? ""), events);
+            values.status = livestockStatusFromEvents(events, getNairobiToday(), initialCount);
           }
         }
       }
@@ -611,6 +767,34 @@ export function createApp(options: AppOptions = {}) {
     });
     api.delete(`${path}/:id`, requireAuth, async (req, res) => {
       const id = idParamSchema.safeParse(req.params.id);
+      if (id.success && resource === "calving_events") {
+        try {
+          const deleted = await store.deleteCalving(id.data, req.user!.id);
+          if (deleted.changes === 0) {
+            res.status(404).json({ error: `${label} not found.` });
+            return;
+          }
+          res.json({ message: `${label} deleted.` });
+        } catch (error) {
+          if (reproductionError(error, res)) return;
+          throw error;
+        }
+        return;
+      }
+      if (id.success && resource === "meat_production") {
+        try {
+          const deleted = await store.deleteHarvest(id.data, req.user!.id);
+          if (deleted.changes === 0) {
+            res.status(404).json({ error: `${label} not found.` });
+            return;
+          }
+          res.json({ message: `${label} deleted.` });
+        } catch (error) {
+          if (reproductionError(error, res)) return;
+          throw error;
+        }
+        return;
+      }
       if (id.success && (resource === "poultry" || resource === "livestock")) {
         const events = await store.listPopulationEvents(req.user!.id, resource === "poultry" ? "poultry" : "cattle", id.data);
         const target = (await store.listRecords(resource, req.user!.id)).find((record) => record.id === id.data);
@@ -902,7 +1086,10 @@ export function createApp(options: AppOptions = {}) {
         }
         selectedData.livestock = selectedData.livestock.map((row) => {
           const targetEvents = eventsById.get(row.id) ?? [];
-          return targetEvents.length > 0 ? { ...row, status: livestockStatusFromEvents(targetEvents, getNairobiToday()) } : row;
+          const initialCount = livestockInitialCount(String(row.dam_id ?? ""), String(row.date_of_birth ?? ""), targetEvents);
+          return targetEvents.length > 0
+            ? { ...row, status: livestockStatusFromEvents(targetEvents, getNairobiToday(), initialCount) }
+            : row;
         });
       }
       const events = intent === "mortality" || intent === "survivors"

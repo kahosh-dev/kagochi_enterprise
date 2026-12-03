@@ -1,11 +1,19 @@
 import pg from "pg";
-import { config } from "./config.js";
+import { getTestDatabaseUrl } from "./postgresTestConfig.js";
 
 const { Pool } = pg;
+const isNodeTestRunner = process.env.NODE_TEST_CONTEXT !== undefined
+  || process.env.KAGOCHI_POSTGRES_TEST_MODE === "1";
+const postgresConnectionString = isNodeTestRunner
+  ? getTestDatabaseUrl(process.env.TEST_DATABASE_URL)
+  : (await import("./config.js")).config.databaseUrl;
+const isLocalTestDatabase = isNodeTestRunner
+  && postgresConnectionString !== null
+  && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(new URL(postgresConnectionString).hostname.toLowerCase());
 
 function verifiedDatabaseUrl(rawUrl: string): string {
   const url = new URL(rawUrl);
-  const local = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
+  const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname);
   if (local) {
     url.searchParams.delete("sslmode");
   } else {
@@ -17,12 +25,13 @@ function verifiedDatabaseUrl(rawUrl: string): string {
   return url.toString();
 }
 
-export const postgresPool: pg.Pool = config.databaseUrl
+export const postgresPool: pg.Pool = postgresConnectionString
   ? new Pool({
-      connectionString: verifiedDatabaseUrl(config.databaseUrl),
+      connectionString: verifiedDatabaseUrl(postgresConnectionString),
       max: Number(process.env.PGMAX ?? 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
+      ...(isLocalTestDatabase ? { ssl: false } : {}),
     })
   : (null as unknown as pg.Pool);
 
@@ -295,11 +304,17 @@ export const schemaStatements = [
     selling_price_per_kg REAL NOT NULL DEFAULT 0,
     total_revenue REAL NOT NULL DEFAULT 0,
     destination TEXT NOT NULL DEFAULT 'sold',
-    notes TEXT NOT NULL DEFAULT ''
+    notes TEXT NOT NULL DEFAULT '',
+    event_id TEXT NOT NULL DEFAULT '',
+    idempotency_key TEXT NOT NULL DEFAULT ''
   )`,
 
+  `ALTER TABLE meat_production ADD COLUMN IF NOT EXISTS event_id TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE meat_production ADD COLUMN IF NOT EXISTS idempotency_key TEXT NOT NULL DEFAULT ''`,
   `CREATE INDEX IF NOT EXISTS idx_meat_production_owner_date ON meat_production(owner_id, date)`,
   `CREATE INDEX IF NOT EXISTS idx_meat_production_target ON meat_production(owner_id, target_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_meat_production_event ON meat_production(event_id) WHERE event_id <> ''`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_meat_production_idempotency ON meat_production(owner_id, idempotency_key) WHERE idempotency_key <> ''`,
 
   // Calving Events table (tracks births and promotes heifer to cow)
   `CREATE TABLE IF NOT EXISTS calving_events (
@@ -307,15 +322,18 @@ export const schemaStatements = [
     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     dam_id TEXT NOT NULL,
     dam_name TEXT NOT NULL,
-    calf_id TEXT,
+    calf_id TEXT NOT NULL DEFAULT '',
     calf_name TEXT NOT NULL DEFAULT '',
     calf_sex TEXT NOT NULL DEFAULT 'female',
+    calf_ids TEXT NOT NULL DEFAULT '[]',
     calving_date TEXT NOT NULL,
     calving_ease TEXT NOT NULL DEFAULT 'normal',
     notes TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL DEFAULT ''
   )`,
 
+  `ALTER TABLE calving_events ADD COLUMN IF NOT EXISTS calf_id TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE calving_events ADD COLUMN IF NOT EXISTS calf_ids TEXT NOT NULL DEFAULT '[]'`,
   `CREATE INDEX IF NOT EXISTS idx_calving_events_owner_date ON calving_events(owner_id, calving_date)`,
   `CREATE INDEX IF NOT EXISTS idx_calving_events_dam ON calving_events(owner_id, dam_id)`,
   `CREATE INDEX IF NOT EXISTS idx_calving_events_calf ON calving_events(owner_id, calf_id)`,
@@ -342,21 +360,24 @@ export const schemaStatements = [
   `CREATE INDEX IF NOT EXISTS idx_farm_daily_owner_date ON farm_daily_counts(owner_id, date)`,
 ];
 
+function postgresUrlVariableName(): "TEST_DATABASE_URL" | "DATABASE_URL" {
+  return isNodeTestRunner ? "TEST_DATABASE_URL" : "DATABASE_URL";
+}
+
 /**
  * Verifies that PostgreSQL connection is alive and returns basic database info.
  * Never prints password or credentials.
  */
 export async function verifyPostgresConnection(): Promise<{ host: string; database: string }> {
   if (!postgresPool) {
-    throw new Error("DATABASE_URL is not configured. PostgreSQL has not been connected.");
+    throw new Error(`${postgresUrlVariableName()} is not configured. PostgreSQL has not been connected.`);
   }
 
   const result = await postgresPool.query<{ current_database: string }>(
     "SELECT current_database()"
   );
 
-  const hostMatch = config.databaseUrl?.match(/@([^:/]+)/);
-  const host = hostMatch ? hostMatch[1] : "remote host";
+  const host = postgresConnectionString ? new URL(postgresConnectionString).hostname : "unknown";
   const database = result.rows[0]?.current_database ?? "unknown";
 
   return { host, database };
@@ -367,9 +388,7 @@ export async function verifyPostgresConnection(): Promise<{ host: string; databa
  */
 export async function initializePostgresSchema(): Promise<void> {
   if (!postgresPool) {
-    throw new Error(
-      "DATABASE_URL is not configured. PostgreSQL has not been connected."
-    );
+    throw new Error(`${postgresUrlVariableName()} is not configured. PostgreSQL has not been connected.`);
   }
 
   const client = await postgresPool.connect();

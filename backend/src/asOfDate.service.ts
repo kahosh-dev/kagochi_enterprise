@@ -1,6 +1,6 @@
 import { postgresPool } from "./postgres.js";
 import type { PopulationEventRow } from "./store.js";
-import { populationAtDate, type PopulationEventLike } from "./population.js";
+import { livestockInitialCount, populationAtDate, type PopulationEventLike } from "./population.js";
 
 function getPool() {
   if (!postgresPool) {
@@ -75,15 +75,19 @@ export async function getLiveCountOnDate(
   );
 
   let count = 0;
+  let birthDate = "";
+  let damId = "";
   if (poultryQuery.rows.length > 0) {
     count = poultryQuery.rows[0].initial_count;
   } else {
     // Check if it's a livestock animal
-    const livestockQuery = await pool.query(
-      `SELECT id FROM livestock WHERE id = $1 AND owner_id = $2`,
+    const livestockQuery = await pool.query<{ id: string; dam_id: string; date_of_birth: string }>(
+      `SELECT id, dam_id, date_of_birth FROM livestock WHERE id = $1 AND owner_id = $2`,
       [targetId, ownerId],
     );
     count = livestockQuery.rows.length > 0 ? 1 : 0;
+    damId = livestockQuery.rows[0]?.dam_id ?? "";
+    birthDate = livestockQuery.rows[0]?.dam_id ? livestockQuery.rows[0].date_of_birth : "";
   }
 
   // Load all events up to asOfDate, sorted chronologically
@@ -95,22 +99,10 @@ export async function getLiveCountOnDate(
     [ownerId, targetId, asOfDate],
   );
 
-  // Walk through events and accumulate
-  for (const event of eventsQuery.rows) {
-    switch (event.event_type) {
-      case "addition":
-      case "transfer_in":
-        count += event.count;
-        break;
-      case "death":
-      case "sale":
-      case "transfer_out":
-        count -= event.count;
-        break;
-    }
+  if (poultryQuery.rows.length === 0) {
+    count = livestockInitialCount(damId, birthDate, eventsQuery.rows, asOfDate.slice(0, 10));
   }
-
-  return Math.max(0, count);
+  return Math.max(0, populationAtDate(count, eventsQuery.rows, asOfDate.slice(0, 10)));
 }
 
 /**

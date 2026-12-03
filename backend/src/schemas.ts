@@ -169,6 +169,42 @@ export const feedTypeSchema = z.object({
   isActive: z.union([z.boolean(), z.number()]).optional().default(1),
 });
 
+export const calfRegistrationSchema = z.object({
+  name: z.string().trim().max(150).optional().default(""),
+  tag: z.string().trim().max(50).optional().default(""),
+  sex: z.enum(["female", "male"]).default("female"),
+  outcome: z.enum(["alive", "stillborn"]).default("alive"),
+});
+
+export const meatProductionSchema = z.object({
+  targetId: text(100),
+  targetName: text(150),
+  species: z.enum(["poultry", "cattle"]).default("poultry"),
+  date: isoDate,
+  countHarvested: z.number().int().min(1).max(1_000_000),
+  totalWeightKg: z.number().min(0).max(1_000_000).default(0),
+  averageWeightKg: z.number().min(0).max(1_000).default(0),
+  sellingPricePerKg: z.number().min(0).max(10_000).default(0),
+  totalRevenue: z.number().min(0).max(1_000_000_000).default(0),
+  destination: z.enum(["sold", "home_use", "processing"]).default("sold"),
+  notes: z.string().trim().max(500).default(""),
+});
+
+export const calvingEventSchema = z.object({
+  damId: text(100),
+  damName: text(150),
+  calfId: z.string().trim().max(100).optional().default(""),
+  calfName: z.string().trim().max(150).default(""),
+  calfSex: z.enum(["female", "male"]).default("female"),
+  calvingDate: isoDate,
+  calvingEase: z.enum(["easy", "normal", "difficult", "assisted"]).default("normal"),
+  notes: z.string().trim().max(500).default(""),
+  createdAt: isoDate.optional(),
+  calves: z.array(calfRegistrationSchema).min(1).max(3).default([
+    { name: "", tag: "", sex: "female", outcome: "alive" },
+  ]),
+});
+
 /* ---- Population events (new from main) ---- */
 export const populationEventSchema = z.object({
   species:    z.enum(["poultry", "cattle"]),
@@ -259,7 +295,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
         notes: d.notes ?? "",
         date_of_birth: dateOfBirth,
         is_birth_date_estimated: isEstimated,
-        has_calved: d.hasCalved ? 1 : 0,
+        has_calved: 0,
       };
     },
   },
@@ -373,19 +409,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
   },
   meat_production: {
     label: "Meat production record",
-    schema: z.object({
-      targetId: text(100),
-      targetName: text(150),
-      species: z.enum(["poultry", "cattle"]).default("poultry"),
-      date: isoDate,
-      countHarvested: z.number().int().min(0).max(1_000_000).default(0),
-      totalWeightKg: z.number().min(0).max(1_000_000).default(0),
-      averageWeightKg: z.number().min(0).max(1_000).default(0),
-      sellingPricePerKg: z.number().min(0).max(10_000).default(0),
-      totalRevenue: z.number().min(0).max(1_000_000_000).default(0),
-      destination: z.enum(["sold", "home_use", "processing"]).default("sold"),
-      notes: z.string().trim().max(500).default(""),
-    }),
+    schema: meatProductionSchema,
     toColumns: (d: any) => ({
       target_id: d.targetId,
       target_name: d.targetName,
@@ -398,27 +422,20 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
       total_revenue: d.totalRevenue ?? 0,
       destination: d.destination ?? "sold",
       notes: d.notes ?? "",
+      event_id: "",
+      idempotency_key: "",
     }),
   },
   calving_events: {
     label: "Calving event",
-    schema: z.object({
-      damId: text(100),
-      damName: text(150),
-      calfId: z.string().trim().max(100).optional().default(""),
-      calfName: z.string().trim().max(150).default(""),
-      calfSex: z.enum(["female", "male"]).default("female"),
-      calvingDate: isoDate,
-      calvingEase: z.enum(["easy", "normal", "difficult", "assisted"]).default("normal"),
-      notes: z.string().trim().max(500).default(""),
-      createdAt: isoDate.optional(),
-    }),
+    schema: calvingEventSchema,
     toColumns: (d: any) => ({
       dam_id: d.damId,
       dam_name: d.damName,
       calf_id: d.calfId ?? "",
       calf_name: d.calfName ?? "",
       calf_sex: d.calfSex ?? "female",
+      calf_ids: "[]",
       calving_date: d.calvingDate,
       calving_ease: d.calvingEase ?? "normal",
       notes: d.notes ?? "",

@@ -181,9 +181,15 @@ describe("farm records", () => {
 
     const cow = await alice.post("/api/farm/livestock").send({
       name: "Mature Cow", type: "Cattle", breed: "Friesian", sex: "female",
-      ageYears: 3, dateOfBirth: "2023-01-01", dateAdded: today, hasCalved: true,
+      ageYears: 3, dateOfBirth: "2023-01-01", dateAdded: today,
     });
     assert.equal(cow.status, 201, JSON.stringify(cow.body));
+    const calving = await alice.post("/api/farm/calving_events").send({
+      damId: cow.body.id,
+      damName: "Mature Cow",
+      calvingDate: today,
+    });
+    assert.equal(calving.status, 201, JSON.stringify(calving.body));
     const accepted = await alice.post("/api/farm/production").send({
       type: "milk", quantity: 1, unit: "litres", date: today, targetId: cow.body.id,
     });

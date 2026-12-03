@@ -92,12 +92,56 @@ npm start
 ```bash
 cd backend
 npm run typecheck     # TypeScript type check
-npm test              # API, security and analytics tests (node:test + supertest, in-memory database)
+npm test              # API, security, analytics and PostgreSQL tests (PostgreSQL tests skip without TEST_DATABASE_URL)
 
 cd ../frontend
 npm run lint          # oxlint
 npm run build         # TypeScript check + production build
 ```
+
+### PostgreSQL integration tests
+
+The PostgreSQL tests only use `TEST_DATABASE_URL`. They require a local database
+whose name contains `test`; remote hosts are refused to prevent accidental
+access to production.
+
+Start a disposable local PostgreSQL 16 database with Docker:
+
+```bash
+docker run --detach --name kagochi-test-postgres \
+  --env POSTGRES_USER=kagochi_test \
+  --env POSTGRES_PASSWORD=local_test_password \
+  --env POSTGRES_DB=kagochi_test \
+  --publish 5432:5432 \
+  postgres:16
+```
+
+Wait until it accepts connections, then run the backend tests with the test-only
+URL. In PowerShell:
+
+```powershell
+cd backend
+$env:TEST_DATABASE_URL = "postgres://kagochi_test:local_test_password@localhost:5432/kagochi_test"
+npm test
+Remove-Item Env:TEST_DATABASE_URL
+```
+
+In Bash, set `TEST_DATABASE_URL` for the test command:
+
+```bash
+cd backend
+TEST_DATABASE_URL=postgres://kagochi_test:local_test_password@localhost:5432/kagochi_test npm test
+```
+
+Stop and remove the disposable database when finished:
+
+```bash
+docker rm --force kagochi-test-postgres
+```
+
+To run without Docker/PostgreSQL, leave `TEST_DATABASE_URL` unset and run
+`npm test` from `backend/`. PostgreSQL integration tests will be explicitly
+reported as skipped; the remaining tests still run.
 
 ## 7. Migrating records from the old database
 

@@ -97,4 +97,24 @@ export const sqliteStore: FarmStore = {
   async deletePopulationEvent(id, ownerId, action = "delete") {
     return result(db.deletePopulationEvent(id, ownerId, action));
   },
+
+  async recordCalving(id, ownerId, data) {
+    return result(db.recordCalving(id, ownerId, data));
+  },
+
+  async deleteCalving(id, ownerId) {
+    return result(db.deleteCalving(id, ownerId));
+  },
+
+  async recordHarvest(id, ownerId, data, idempotencyKey) {
+    return db.recordHarvest(id, ownerId, data, idempotencyKey);
+  },
+
+  async updateHarvest(id, ownerId, data) {
+    return result(db.updateHarvest(id, ownerId, data));
+  },
+
+  async deleteHarvest(id, ownerId) {
+    return result(db.deleteHarvest(id, ownerId));
+  },
 };

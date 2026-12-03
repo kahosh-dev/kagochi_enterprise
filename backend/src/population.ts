@@ -39,19 +39,42 @@ export function hasNonNegativePopulation(initialCount: number, events: readonly 
   return true;
 }
 
+export function livestockInitialCount(
+  damId: string | null | undefined,
+  birthDate: string | null | undefined,
+  events: readonly PopulationEventLike[],
+  asOfDate = getNairobiToday(),
+): number {
+  if (!damId) return 1;
+  const dateOfBirth = birthDate?.slice(0, 10) ?? "";
+  if (dateOfBirth && dateOfBirth > asOfDate) return 0;
+  return dateOfBirth && events.some(
+    (event) => event.event_type === "addition" && event.date.slice(0, 10) === dateOfBirth,
+  ) ? 0 : 1;
+}
+
 export function livestockStatusFromEvents(
   events: readonly PopulationEventLike[],
   asOfDate = getNairobiToday(),
+  initialCount = 1,
 ): "active" | "sold" | "deceased" | "transferred" {
-  const ordered = events
-    .filter((event) => event.date.slice(0, 10) <= asOfDate)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  let count = 1;
+  const byDay = new Map<string, PopulationEventLike[]>();
+  for (const event of events) {
+    const date = event.date.slice(0, 10);
+    if (date > asOfDate) continue;
+    const dayEvents = byDay.get(date) ?? [];
+    dayEvents.push(event);
+    byDay.set(date, dayEvents);
+  }
+  let count = initialCount;
   let terminal: "sold" | "deceased" | "transferred" = "transferred";
-  for (const event of ordered) {
-    count += eventPopulationDelta(event.event_type, event.count);
+  for (const date of [...byDay.keys()].sort()) {
+    const dayEvents = byDay.get(date) ?? [];
+    count += dayEvents.reduce((delta, event) => delta + eventPopulationDelta(event.event_type, event.count), 0);
     if (count <= 0) {
-      terminal = event.event_type === "death" ? "deceased" : event.event_type === "sale" ? "sold" : "transferred";
+      if (dayEvents.some((event) => event.event_type === "death")) terminal = "deceased";
+      else if (dayEvents.some((event) => event.event_type === "sale")) terminal = "sold";
+      else terminal = "transferred";
     }
   }
   return count > 0 ? "active" : terminal;

@@ -7,7 +7,7 @@ import {
   getCalendarMonthsBetween,
 } from "./age.js";
 import { LIFE_STAGE_CONFIG } from "./lifeStages.js";
-import { populationAtDate } from "./population.js";
+import { livestockInitialCount, populationAtDate } from "./population.js";
 import type { PopulationEventRow } from "./store.js";
 
 /*
@@ -214,7 +214,8 @@ export function summarizePopulation(records: FarmRecords, thresholds: Thresholds
 
   const activeLivestock = records.livestock.filter((row) => {
     const events = eventsByTarget.get(`cattle:${String(row.id ?? "")}`) ?? [];
-    if (events.length > 0) return populationAtDate(1, events, getNairobiToday()) > 0;
+    const initialCount = livestockInitialCount(String(row.dam_id ?? ""), String(row.date_of_birth ?? ""), events);
+    if (events.length > 0) return populationAtDate(initialCount, events, getNairobiToday()) > 0;
     return !["sold", "deceased", "transferred"].includes(key(row.status));
   });
   for (const row of activeLivestock) {
