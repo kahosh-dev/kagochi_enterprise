@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ProductionRecord, LivestockAnimal, PoultryBatch } from "../types/farm";
-import { computeCattleStage, computePoultryStage } from "../../../backend/src/stageEngine.ts";
+import { computeCattleStage, computePoultryStage, hasCalvedByDate } from "../../../backend/src/stageEngine.ts";
 import {
   addProduction,
   updateProduction,
@@ -92,10 +92,15 @@ export default function AnimalProductionModal({
   const productionEligibility = useMemo(() => {
     if (!target) return null;
     if (target.type === "cattle") {
+      const hasCalvedOnDate = hasCalvedByDate({
+        eventDates: target.animal.calvingDates ?? [],
+        priorCalvings: target.animal.priorCalvings,
+        firstCalvedOn: target.animal.firstCalvedOn,
+      }, date);
       return computeCattleStage(
         target.animal.dateOfBirth,
         target.animal.sex || "female",
-        Boolean(target.animal.hasCalved),
+        hasCalvedOnDate,
         target.animal.status || "active",
         date,
       );

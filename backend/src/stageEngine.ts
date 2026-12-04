@@ -194,6 +194,22 @@ export interface CattleStageResult {
   disabledReason?: string;
 }
 
+export interface CalvingHistory {
+  eventDates: readonly (string | null | undefined)[];
+  priorCalvings?: number;
+  firstCalvedOn?: string | null;
+}
+
+export function hasCalvedByDate(history: CalvingHistory, asOfDate: string): boolean {
+  const date = asOfDate.slice(0, 10);
+  if (history.eventDates.some((eventDate) => Boolean(eventDate) && String(eventDate).slice(0, 10) <= date)) {
+    return true;
+  }
+  if (Number(history.priorCalvings ?? 0) <= 0) return false;
+  const firstCalvedOn = history.firstCalvedOn?.slice(0, 10);
+  return !firstCalvedOn || firstCalvedOn <= date;
+}
+
 /**
  * Computes stage and eligibility for a cattle animal
  */
@@ -329,7 +345,7 @@ export function computeCattleStage(
     canRecordMilk: false,
     canRecordCalving: true,
     tone: "green",
-    nextStageInfo: `Auto-promote to Cow after calving (or at ${config.cattle.weanerMaxMonths + 6} months if configured)`,
+    nextStageInfo: "Milk starts after first calving",
     disabledReason: "Has not calved yet"
   };
 }

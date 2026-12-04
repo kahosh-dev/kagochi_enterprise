@@ -106,7 +106,9 @@ export const schemaStatements = [
     status TEXT NOT NULL DEFAULT 'active',
     notes TEXT NOT NULL DEFAULT '',
     date_of_birth TEXT NOT NULL DEFAULT '',
-    is_birth_date_estimated INTEGER NOT NULL DEFAULT 0
+    is_birth_date_estimated INTEGER NOT NULL DEFAULT 0,
+    prior_calvings INTEGER NOT NULL DEFAULT 0,
+    first_calved_on TEXT
   )`,
 
   `ALTER TABLE livestock ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'cow'`,
@@ -117,6 +119,8 @@ export const schemaStatements = [
   `ALTER TABLE livestock ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE livestock ADD COLUMN IF NOT EXISTS date_of_birth TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE livestock ADD COLUMN IF NOT EXISTS is_birth_date_estimated INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE livestock ADD COLUMN IF NOT EXISTS prior_calvings INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE livestock ADD COLUMN IF NOT EXISTS first_calved_on TEXT`,
 
   `CREATE TABLE IF NOT EXISTS production (
     id TEXT PRIMARY KEY,
@@ -306,15 +310,29 @@ export const schemaStatements = [
     destination TEXT NOT NULL DEFAULT 'sold',
     notes TEXT NOT NULL DEFAULT '',
     event_id TEXT NOT NULL DEFAULT '',
-    idempotency_key TEXT NOT NULL DEFAULT ''
+    idempotency_key TEXT NOT NULL DEFAULT '',
+    income_id TEXT NOT NULL DEFAULT ''
   )`,
 
   `ALTER TABLE meat_production ADD COLUMN IF NOT EXISTS event_id TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE meat_production ADD COLUMN IF NOT EXISTS idempotency_key TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE meat_production ADD COLUMN IF NOT EXISTS income_id TEXT NOT NULL DEFAULT ''`,
   `CREATE INDEX IF NOT EXISTS idx_meat_production_owner_date ON meat_production(owner_id, date)`,
   `CREATE INDEX IF NOT EXISTS idx_meat_production_target ON meat_production(owner_id, target_id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_meat_production_event ON meat_production(event_id) WHERE event_id <> ''`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_meat_production_idempotency ON meat_production(owner_id, idempotency_key) WHERE idempotency_key <> ''`,
+
+  `CREATE TABLE IF NOT EXISTS weight_records (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    weight_kg REAL NOT NULL,
+    sample_size INTEGER NOT NULL DEFAULT 1,
+    notes TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_weight_records_owner_target_date ON weight_records(owner_id, target_type, target_id, date)`,
 
   // Calving Events table (tracks births and promotes heifer to cow)
   `CREATE TABLE IF NOT EXISTS calving_events (

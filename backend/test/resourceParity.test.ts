@@ -37,15 +37,15 @@ describe("reproduction resource schema parity", () => {
       await adapter.store.createUser(ownerId, "Schema Test", `${ownerId}@example.test`, "hash");
 
       try {
-        for (const resource of ["meat_production", "calving_events"] as const) {
+        for (const resource of ["meat_production", "calving_events", "weight_records"] as const) {
           const { columns } = resourceTables[resource];
           const numericColumns = new Set([
             "count_harvested", "total_weight_kg", "average_weight_kg", "selling_price_per_kg",
-            "total_revenue",
+            "total_revenue", "weight_kg", "sample_size",
           ]);
           const values = Object.fromEntries(columns.map((column) => [
             column,
-            numericColumns.has(column) ? 0 : column === "calf_ids" ? "[]" : "",
+            numericColumns.has(column) ? 1 : column === "calf_ids" ? "[]" : column === "target_type" ? "cattle" : "",
           ]));
           const id = `${resource}-${crypto.randomUUID()}`;
 
@@ -65,7 +65,7 @@ describe("reproduction resource schema parity", () => {
     const database = getDb();
     const postgresSql = schemaStatements.join("\n");
 
-    for (const resource of ["meat_production", "calving_events"] as const) {
+    for (const resource of ["meat_production", "calving_events", "weight_records"] as const) {
       const table = resourceTables[resource].table;
       const expected = ["id", "owner_id", ...resourceTables[resource].columns].sort();
       const sqliteColumns = (database.pragma(`table_info(${table})`) as { name: string }[])
@@ -83,7 +83,7 @@ describe("reproduction resource schema parity", () => {
   }, async () => {
     await initializePostgresSchema();
     assert.ok(postgresPool);
-    for (const resource of ["meat_production", "calving_events"] as const) {
+    for (const resource of ["meat_production", "calving_events", "weight_records"] as const) {
       const table = resourceTables[resource].table;
       const result = await postgresPool.query<{ column_name: string }>(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1",

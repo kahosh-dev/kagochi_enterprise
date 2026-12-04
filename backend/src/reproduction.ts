@@ -19,7 +19,10 @@ export type ReproductionRule =
   | "HARVEST_BEFORE_TARGET"
   | "POPULATION_SNAPSHOT_REQUIRES_BACKFILL"
   | "INVALID_RECORD"
-  | "IDEMPOTENCY_KEY_CONFLICT";
+  | "IDEMPOTENCY_KEY_CONFLICT"
+  | "CONFIRMATION_TARGET_NOT_FOUND"
+  | "CONFIRMATION_TARGET_INVALID"
+  | "CONFIRMATION_DATE_BEFORE_BIRTH";
 
 export class ReproductionError extends Error {
   constructor(readonly code: ReproductionRule, readonly details: string[] = []) {

@@ -37,6 +37,15 @@ export interface LivestockAnimal {
   dateOfBirth?: string;
   isBirthDateEstimated?: boolean;
   hasCalved?: boolean;
+  priorCalvings?: number;
+  firstCalvedOn?: string;
+  calvingDates?: string[];
+}
+
+export interface LivestockCalvingConfirmation {
+  livestockId: string;
+  priorCalvings: number;
+  firstCalvedOn?: string;
 }
 
 export interface ProductionRecord {
@@ -51,6 +60,33 @@ export interface ProductionRecord {
   groupName?: string;
   targetId?: string;
   notes?: string;
+}
+
+export interface WeightRecord {
+  id: string;
+  targetType: "cattle" | "poultry";
+  targetId: string;
+  date: string;
+  weightKg: number;
+  sampleSize: number;
+  notes?: string;
+}
+
+export interface HarvestRecord {
+  id: string;
+  targetId: string;
+  targetName: string;
+  species: "cattle" | "poultry";
+  date: string;
+  countHarvested: number;
+  totalWeightKg: number;
+  averageWeightKg: number;
+  sellingPricePerKg: number;
+  totalRevenue: number;
+  destination: "sold" | "home_use" | "processing" | "slaughtered" | string;
+  notes?: string;
+  eventId?: string;
+  incomeId?: string;
 }
 
 export interface FeedingRecord {

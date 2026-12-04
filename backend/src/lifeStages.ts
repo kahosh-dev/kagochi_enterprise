@@ -25,6 +25,8 @@ export interface LifeStageConfig {
     weanerMaxMonths: number;
     /** Cow or Bull: weanerMaxMonths and older (default: 24+ months / 2+ years) */
     adultMinMonths: number;
+    /** Ask for manual confirmation when an uncalved female reaches this age. */
+    likelyCowReviewMonths: number;
   };
 }
 
@@ -40,5 +42,6 @@ export const LIFE_STAGE_CONFIG: LifeStageConfig = {
     calfMaxMonths: 12,
     weanerMaxMonths: 24,
     adultMinMonths: 24,
+    likelyCowReviewMonths: 30,
   },
 };

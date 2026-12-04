@@ -9,6 +9,7 @@ import {
   type RecordValues,
   type RecordRow,
   type UserRow,
+  type LivestockCalvingConfirmation,
 } from "./store.js";
 import { DEFAULT_VACCINES } from "./vaccineDefaults.js";
 import { DEFAULT_FEED_TYPES } from "./feedTypeDefaults.js";
@@ -80,6 +81,8 @@ function initSqlite(database: Database.Database): void {
       notes TEXT NOT NULL DEFAULT '',
       date_of_birth TEXT NOT NULL DEFAULT '',
       is_birth_date_estimated INTEGER NOT NULL DEFAULT 0,
+      prior_calvings INTEGER NOT NULL DEFAULT 0,
+      first_calved_on TEXT,
       FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -115,6 +118,19 @@ function initSqlite(database: Database.Database): void {
       notes TEXT NOT NULL DEFAULT '',
       event_id TEXT NOT NULL DEFAULT '',
       idempotency_key TEXT NOT NULL DEFAULT '',
+      income_id TEXT NOT NULL DEFAULT '',
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS weight_records (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      weight_kg REAL NOT NULL,
+      sample_size INTEGER NOT NULL DEFAULT 1,
+      notes TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
@@ -296,6 +312,8 @@ function initSqlite(database: Database.Database): void {
   ensureColumn("livestock", "notes", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("livestock", "date_of_birth", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("livestock", "is_birth_date_estimated", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn("livestock", "prior_calvings", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn("livestock", "first_calved_on", "TEXT");
 
   // Backfill estimated hatch_date for existing poultry rows without hatch_date
   try {
@@ -344,6 +362,7 @@ function initSqlite(database: Database.Database): void {
   ensureColumn("production", "target_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("meat_production", "event_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("meat_production", "idempotency_key", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn("meat_production", "income_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("calving_events", "calf_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn("calving_events", "calf_ids", "TEXT NOT NULL DEFAULT '[]'");
 
@@ -377,6 +396,7 @@ function initSqlite(database: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_production_owner ON production(owner_id, date);
     CREATE INDEX IF NOT EXISTS idx_meat_production_owner_date ON meat_production(owner_id, date);
     CREATE INDEX IF NOT EXISTS idx_meat_production_target ON meat_production(owner_id, target_id);
+    CREATE INDEX IF NOT EXISTS idx_weight_records_owner_target_date ON weight_records(owner_id, target_type, target_id, date);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_meat_production_event ON meat_production(event_id) WHERE event_id <> '';
     CREATE UNIQUE INDEX IF NOT EXISTS idx_meat_production_idempotency ON meat_production(owner_id, idempotency_key) WHERE idempotency_key <> '';
     CREATE INDEX IF NOT EXISTS idx_calving_events_owner_date ON calving_events(owner_id, calving_date);
@@ -917,6 +937,73 @@ export function recordCalving(id: string, ownerId: string, data: CalvingInput): 
   return run.immediate();
 }
 
+export function confirmLivestockCalvings(
+  ownerId: string,
+  changedBy: string,
+  confirmations: LivestockCalvingConfirmation[],
+): { changes: number } {
+  const run = db.transaction(() => {
+    const animals = confirmations.map((confirmation) => {
+      const animal = db.prepare(
+        `SELECT id, name, sex, status, date_of_birth, prior_calvings, first_calved_on, category, has_calved
+         FROM livestock WHERE id = ? AND owner_id = ?`
+      ).get(confirmation.livestock_id, ownerId) as {
+        id: string; name: string; sex: string; status: string; date_of_birth: string;
+        prior_calvings: number; first_calved_on: string | null; category: string; has_calved: number;
+      } | undefined;
+      if (!animal) throw new ReproductionError("CONFIRMATION_TARGET_NOT_FOUND");
+      if (String(animal.sex).toLowerCase() !== "female" || ["sold", "deceased", "transferred"].includes(animal.status)) {
+        throw new ReproductionError("CONFIRMATION_TARGET_INVALID");
+      }
+      if (
+        confirmation.first_calved_on &&
+        animal.date_of_birth &&
+        confirmation.first_calved_on < animal.date_of_birth.slice(0, 10)
+      ) {
+        throw new ReproductionError("CONFIRMATION_DATE_BEFORE_BIRTH");
+      }
+      return { animal, confirmation };
+    });
+
+    const insertAudit = db.prepare(
+      `INSERT INTO event_audit_log
+       (id, owner_id, event_id, action, changed_by, changed_at, before_state, after_state)
+       VALUES (?, ?, ?, 'update', ?, ?, ?, ?)`
+    );
+    const updateAnimal = db.prepare(
+      `UPDATE livestock
+       SET prior_calvings = ?, first_calved_on = ?, has_calved = 1, category = 'cow'
+       WHERE id = ? AND owner_id = ?`
+    );
+    const changedAt = new Date().toISOString();
+    for (const { animal, confirmation } of animals) {
+      const firstCalvedOn = confirmation.first_calved_on || null;
+      updateAnimal.run(confirmation.prior_calvings, firstCalvedOn, animal.id, ownerId);
+      insertAudit.run(
+        crypto.randomUUID(),
+        ownerId,
+        animal.id,
+        changedBy,
+        changedAt,
+        JSON.stringify({
+          prior_calvings: animal.prior_calvings,
+          first_calved_on: animal.first_calved_on,
+          category: animal.category,
+          has_calved: animal.has_calved,
+        }),
+        JSON.stringify({
+          prior_calvings: confirmation.prior_calvings,
+          first_calved_on: firstCalvedOn,
+          category: "cow",
+          has_calved: 1,
+        }),
+      );
+    }
+    return { changes: animals.length };
+  });
+  return run.immediate();
+}
+
 export function deleteCalving(id: string, ownerId: string): { changes: number } {
   const run = db.transaction(() => {
     const event = db.prepare(
@@ -1041,7 +1128,9 @@ export function recordHarvest(id: string, ownerId: string, data: HarvestInput, i
         "SELECT * FROM meat_production WHERE owner_id = ? AND idempotency_key = ?"
       ).get(ownerId, idempotencyKey) as Record<string, unknown> | undefined;
       if (previous) {
-        if (!sameHarvest(previous, data)) throw new ReproductionError("IDEMPOTENCY_KEY_CONFLICT");
+        if (!sameHarvest(previous, data) || Boolean(previous.income_id) !== Boolean(data.record_income)) {
+          throw new ReproductionError("IDEMPOTENCY_KEY_CONFLICT");
+        }
         return { id: String(previous.id), replayed: true };
       }
     }
@@ -1076,6 +1165,19 @@ export function recordHarvest(id: string, ownerId: string, data: HarvestInput, i
        VALUES (?, ?, ?, 'create', ?, ?, '{}', ?)`
     ).run(crypto.randomUUID(), ownerId, eventId, ownerId, new Date().toISOString(), JSON.stringify(data));
     db.prepare("UPDATE meat_production SET event_id = ? WHERE id = ? AND owner_id = ?").run(eventId, id, ownerId);
+    if (data.record_income && data.destination === "sold" && data.selling_price_per_kg > 0) {
+      const incomeId = crypto.randomUUID();
+      db.prepare(
+        `INSERT INTO income (id, owner_id, category, description, amount, date, quantity, unit)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'kg')`
+      ).run(
+        incomeId, ownerId,
+        data.species === "poultry" ? "Poultry Meat Sales" : "Livestock Meat Sales",
+        `${data.target_name} meat harvest`,
+        data.total_revenue, data.date, data.total_weight_kg,
+      );
+      db.prepare("UPDATE meat_production SET income_id = ? WHERE id = ? AND owner_id = ?").run(incomeId, id, ownerId);
+    }
     refreshHarvestSnapshot(ownerId, data, target);
     return { id, replayed: false };
   });
@@ -1113,6 +1215,31 @@ export function updateHarvest(id: string, ownerId: string, data: HarvestInput): 
       `UPDATE meat_production SET target_name = ?, date = ?, count_harvested = ?, total_weight_kg = ?, average_weight_kg = ?, selling_price_per_kg = ?, total_revenue = ?, destination = ?, notes = ?, event_id = ?
        WHERE id = ? AND owner_id = ?`
     ).run(data.target_name, data.date, data.count_harvested, data.total_weight_kg, data.average_weight_kg, data.selling_price_per_kg, data.total_revenue, data.destination, data.notes, eventId, id, ownerId);
+    const incomeId = String(current.income_id ?? "");
+    if (data.record_income && data.destination === "sold" && data.selling_price_per_kg > 0) {
+      const incomeValues = [
+        data.species === "poultry" ? "Poultry Meat Sales" : "Livestock Meat Sales",
+        `${data.target_name} meat harvest`,
+        data.total_revenue,
+        data.date,
+        data.total_weight_kg,
+      ];
+      if (incomeId) {
+        db.prepare(
+          "UPDATE income SET category = ?, description = ?, amount = ?, date = ?, quantity = ?, unit = 'kg' WHERE id = ? AND owner_id = ?"
+        ).run(...incomeValues, incomeId, ownerId);
+      } else {
+        const newIncomeId = crypto.randomUUID();
+        db.prepare(
+          `INSERT INTO income (id, owner_id, category, description, amount, date, quantity, unit)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'kg')`
+        ).run(newIncomeId, ownerId, ...incomeValues);
+        db.prepare("UPDATE meat_production SET income_id = ? WHERE id = ? AND owner_id = ?").run(newIncomeId, id, ownerId);
+      }
+    } else if (incomeId) {
+      db.prepare("DELETE FROM income WHERE id = ? AND owner_id = ?").run(incomeId, ownerId);
+      db.prepare("UPDATE meat_production SET income_id = '' WHERE id = ? AND owner_id = ?").run(id, ownerId);
+    }
     if (previousEventId) {
       db.prepare(
         `INSERT INTO event_audit_log (id, owner_id, event_id, action, changed_by, changed_at, before_state, after_state)
@@ -1146,9 +1273,13 @@ export function deleteHarvest(id: string, ownerId: string): { changes: number } 
       total_revenue: Number(current.total_revenue),
       destination: String(current.destination),
       notes: String(current.notes),
+      record_income: Boolean(current.income_id),
     };
     const target = harvestTarget(ownerId, data);
     const eventId = String(current.event_id ?? "");
+    if (current.income_id) {
+      db.prepare("DELETE FROM income WHERE id = ? AND owner_id = ?").run(String(current.income_id), ownerId);
+    }
     if (eventId) {
       db.prepare("DELETE FROM population_events WHERE id = ? AND owner_id = ?").run(eventId, ownerId);
       db.prepare("INSERT INTO event_audit_log (id, owner_id, event_id, action, changed_by, changed_at, before_state, after_state) VALUES (?, ?, ?, 'delete', ?, ?, ?, '{}')")

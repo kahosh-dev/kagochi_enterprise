@@ -24,12 +24,17 @@ export const resourceTables = {
   },
   livestock: {
     table: "livestock",
-    columns: ["name", "type", "breed", "age_years", "date_added", "category", "tag_number", "sex", "dam_id", "status", "notes", "date_of_birth", "is_birth_date_estimated", "has_calved"],
+    columns: ["name", "type", "breed", "age_years", "date_added", "category", "tag_number", "sex", "dam_id", "status", "notes", "date_of_birth", "is_birth_date_estimated", "has_calved", "prior_calvings", "first_calved_on"],
     dateColumn: "date_added",
   },
   meat_production: {
     table: "meat_production",
-    columns: ["target_id", "target_name", "species", "date", "count_harvested", "total_weight_kg", "average_weight_kg", "selling_price_per_kg", "total_revenue", "destination", "notes", "event_id", "idempotency_key"],
+    columns: ["target_id", "target_name", "species", "date", "count_harvested", "total_weight_kg", "average_weight_kg", "selling_price_per_kg", "total_revenue", "destination", "notes", "event_id", "idempotency_key", "income_id"],
+    dateColumn: "date",
+  },
+  weight_records: {
+    table: "weight_records",
+    columns: ["target_type", "target_id", "date", "weight_kg", "sample_size", "notes"],
     dateColumn: "date",
   },
   calving_events: {
@@ -121,6 +126,12 @@ export interface CalvingInput {
   calves: CalfRegistration[];
 }
 
+export interface LivestockCalvingConfirmation {
+  livestock_id: string;
+  prior_calvings: number;
+  first_calved_on: string;
+}
+
 export interface HarvestInput {
   target_id: string;
   target_name: string;
@@ -133,6 +144,7 @@ export interface HarvestInput {
   total_revenue: number;
   destination: string;
   notes: string;
+  record_income?: boolean;
 }
 
 export interface FarmStore {
@@ -200,6 +212,11 @@ export interface FarmStore {
   ): Promise<void>;
   deletePopulationEvent(id: string, ownerId: string, action?: "delete" | "undo"): Promise<StoreResult>;
   recordCalving(id: string, ownerId: string, data: CalvingInput): Promise<StoreResult>;
+  confirmLivestockCalvings(
+    ownerId: string,
+    changedBy: string,
+    confirmations: LivestockCalvingConfirmation[],
+  ): Promise<StoreResult>;
   deleteCalving(id: string, ownerId: string): Promise<StoreResult>;
   recordHarvest(id: string, ownerId: string, data: HarvestInput, idempotencyKey: string): Promise<{ id: string; replayed: boolean }>;
   updateHarvest(id: string, ownerId: string, data: HarvestInput): Promise<StoreResult>;

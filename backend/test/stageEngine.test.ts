@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { computeCattleStage, computePoultryStage } from "../src/stageEngine.js";
+import { computeCattleStage, computePoultryStage, hasCalvedByDate } from "../src/stageEngine.js";
 import { LIFE_STAGE_CONFIG } from "../src/lifeStages.js";
 
 describe("shared stage and production eligibility engine", () => {
@@ -30,5 +30,14 @@ describe("shared stage and production eligibility engine", () => {
     assert.equal(computeCattleStage("2025-01-01", "female", true, "active", "2026-01-01").canRecordMilk, true);
     assert.equal(computeCattleStage("2025-01-01", "male", true, "active", "2026-01-01").canRecordMilk, false);
     assert.equal(computeCattleStage("2025-01-01", "female", true, "sold", "2026-01-01").canRecordMilk, false);
+  });
+
+  it("uses one date-aware calving rule for events and confirmed prior calvings", () => {
+    assert.equal(hasCalvedByDate({ eventDates: ["2024-06-01"] }, "2024-05-31"), false);
+    assert.equal(hasCalvedByDate({ eventDates: ["2024-06-01"] }, "2024-06-01"), true);
+    assert.equal(hasCalvedByDate({ eventDates: [], priorCalvings: 1 }, "2001-01-01"), true);
+    assert.equal(hasCalvedByDate({ eventDates: [], priorCalvings: 1, firstCalvedOn: "2024-06-01" }, "2024-05-31"), false);
+    assert.equal(hasCalvedByDate({ eventDates: [], priorCalvings: 1, firstCalvedOn: "2024-06-01" }, "2024-06-01"), true);
+    assert.equal(hasCalvedByDate({ eventDates: [], priorCalvings: 0 }, "2026-01-01"), false);
   });
 });

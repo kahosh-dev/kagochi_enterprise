@@ -102,6 +102,10 @@ export const sqliteStore: FarmStore = {
     return result(db.recordCalving(id, ownerId, data));
   },
 
+  async confirmLivestockCalvings(ownerId, changedBy, confirmations) {
+    return result(db.confirmLivestockCalvings(ownerId, changedBy, confirmations));
+  },
+
   async deleteCalving(id, ownerId) {
     return result(db.deleteCalving(id, ownerId));
   },

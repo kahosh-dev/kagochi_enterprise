@@ -604,6 +604,67 @@ export const postgresStore: FarmStore = {
     }
   },
 
+  async confirmLivestockCalvings(ownerId, changedBy, confirmations) {
+    return withTransaction(async (client) => {
+      const animals = [];
+      for (const confirmation of confirmations) {
+        const found = await client.query<{
+          id: string; name: string; sex: string; status: string; date_of_birth: string;
+          prior_calvings: number; first_calved_on: string | null; category: string; has_calved: number;
+        }>(
+          `SELECT id, name, sex, status, date_of_birth, prior_calvings, first_calved_on, category, has_calved
+           FROM livestock WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
+          [confirmation.livestock_id, ownerId],
+        );
+        const animal = found.rows[0];
+        if (!animal) throw new ReproductionError("CONFIRMATION_TARGET_NOT_FOUND");
+        if (String(animal.sex).toLowerCase() !== "female" || ["sold", "deceased", "transferred"].includes(animal.status)) {
+          throw new ReproductionError("CONFIRMATION_TARGET_INVALID");
+        }
+        if (
+          confirmation.first_calved_on &&
+          animal.date_of_birth &&
+          confirmation.first_calved_on < animal.date_of_birth.slice(0, 10)
+        ) {
+          throw new ReproductionError("CONFIRMATION_DATE_BEFORE_BIRTH");
+        }
+        animals.push({ animal, confirmation });
+      }
+
+      const changedAt = new Date().toISOString();
+      for (const { animal, confirmation } of animals) {
+        const firstCalvedOn = confirmation.first_calved_on || null;
+        await client.query(
+          `UPDATE livestock
+           SET prior_calvings = $1, first_calved_on = $2, has_calved = 1, category = 'cow'
+           WHERE id = $3 AND owner_id = $4`,
+          [confirmation.prior_calvings, firstCalvedOn, animal.id, ownerId],
+        );
+        await client.query(
+          `INSERT INTO event_audit_log
+           (id, owner_id, event_id, action, changed_by, changed_at, before_state, after_state)
+           VALUES ($1, $2, $3, 'update', $4, $5, $6, $7)`,
+          [
+            crypto.randomUUID(), ownerId, animal.id, changedBy, changedAt,
+            JSON.stringify({
+              prior_calvings: animal.prior_calvings,
+              first_calved_on: animal.first_calved_on,
+              category: animal.category,
+              has_calved: animal.has_calved,
+            }),
+            JSON.stringify({
+              prior_calvings: confirmation.prior_calvings,
+              first_calved_on: firstCalvedOn,
+              category: "cow",
+              has_calved: 1,
+            }),
+          ],
+        );
+      }
+      return result(animals.length);
+    });
+  },
+
   async recordCalving(id, ownerId, data: CalvingInput) {
     return withTransaction(async (client) => {
       const damQuery = await client.query<{
@@ -784,7 +845,8 @@ export const postgresStore: FarmStore = {
               Number(row.average_weight_kg) === data.average_weight_kg &&
               Number(row.selling_price_per_kg) === data.selling_price_per_kg &&
               Number(row.total_revenue) === data.total_revenue &&
-              row.destination === data.destination && row.notes === data.notes;
+              row.destination === data.destination && row.notes === data.notes &&
+              Boolean(row.income_id) === Boolean(data.record_income);
             if (!matches) throw new ReproductionError("IDEMPOTENCY_KEY_CONFLICT");
             return { id: String(row.id), replayed: true };
           }
@@ -821,6 +883,20 @@ export const postgresStore: FarmStore = {
           [crypto.randomUUID(), ownerId, eventId, new Date().toISOString(), JSON.stringify(data)],
         );
         await client.query("UPDATE meat_production SET event_id = $1 WHERE id = $2 AND owner_id = $3", [eventId, id, ownerId]);
+        if (data.record_income && data.destination === "sold" && data.selling_price_per_kg > 0) {
+          const incomeId = crypto.randomUUID();
+          await client.query(
+            `INSERT INTO income (id, owner_id, category, description, amount, date, quantity, unit)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'kg')`,
+            [
+              incomeId, ownerId,
+              data.species === "poultry" ? "Poultry Meat Sales" : "Livestock Meat Sales",
+              `${data.target_name} meat harvest`,
+              data.total_revenue, data.date, data.total_weight_kg,
+            ],
+          );
+          await client.query("UPDATE meat_production SET income_id = $1 WHERE id = $2 AND owner_id = $3", [incomeId, id, ownerId]);
+        }
         await refreshPgHarvestSnapshot(client, ownerId, data, target.initialCount, target.damId, target.birthDate);
         return { id, replayed: false };
       });
@@ -879,6 +955,34 @@ export const postgresStore: FarmStore = {
           data.selling_price_per_kg, data.total_revenue, data.destination, data.notes, eventId, id, ownerId,
         ],
       );
+      const incomeId = String(current.income_id ?? "");
+      if (data.record_income && data.destination === "sold" && data.selling_price_per_kg > 0) {
+        const incomeValues = [
+          data.species === "poultry" ? "Poultry Meat Sales" : "Livestock Meat Sales",
+          `${data.target_name} meat harvest`,
+          data.total_revenue,
+          data.date,
+          data.total_weight_kg,
+        ];
+        if (incomeId) {
+          await client.query(
+            `UPDATE income SET category = $1, description = $2, amount = $3, date = $4, quantity = $5, unit = 'kg'
+             WHERE id = $6 AND owner_id = $7`,
+            [...incomeValues, incomeId, ownerId],
+          );
+        } else {
+          const newIncomeId = crypto.randomUUID();
+          await client.query(
+            `INSERT INTO income (id, owner_id, category, description, amount, date, quantity, unit)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'kg')`,
+            [newIncomeId, ownerId, ...incomeValues],
+          );
+          await client.query("UPDATE meat_production SET income_id = $1 WHERE id = $2 AND owner_id = $3", [newIncomeId, id, ownerId]);
+        }
+      } else if (incomeId) {
+        await client.query("DELETE FROM income WHERE id = $1 AND owner_id = $2", [incomeId, ownerId]);
+        await client.query("UPDATE meat_production SET income_id = '' WHERE id = $1 AND owner_id = $2", [id, ownerId]);
+      }
       await client.query(
         `INSERT INTO event_audit_log (id, owner_id, event_id, action, changed_by, changed_at, before_state, after_state)
          VALUES ($1, $2, $3, $4, $2, $5, $6, $7)`,
@@ -909,9 +1013,13 @@ export const postgresStore: FarmStore = {
         total_revenue: Number(current.total_revenue),
         destination: String(current.destination),
         notes: String(current.notes),
+        record_income: Boolean(current.income_id),
       };
       const target = await getPgHarvestTarget(client, ownerId, data);
       const eventId = String(current.event_id ?? "");
+      if (current.income_id) {
+        await client.query("DELETE FROM income WHERE id = $1 AND owner_id = $2", [String(current.income_id), ownerId]);
+      }
       if (eventId) {
         await client.query("DELETE FROM population_events WHERE id = $1 AND owner_id = $2", [eventId, ownerId]);
         await client.query(

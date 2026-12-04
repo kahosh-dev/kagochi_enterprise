@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import AnimalProductionModal from "../components/AnimalProductionModal";
+import PoultryMeatModal from "../components/PoultryMeatModal";
 import {
   Badge,
   Button,
@@ -54,6 +55,7 @@ export default function PoultryView() {
   const [productionRecords, setProductionRecords] = useState<ProductionRecord[]>([]);
   const [popEvents, setPopEvents] = useState<PopulationEvent[]>([]);
   const [productionBatch, setProductionBatch] = useState<PoultryBatch | null>(null);
+  const [meatProductionBatch, setMeatProductionBatch] = useState<PoultryBatch | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [filterStage, setFilterStage] = useState<string>("all");
@@ -686,8 +688,8 @@ export default function PoultryView() {
               description="Use the form above to record your first flock of chicks or chickens."
             />
           ) : (
-            <div className="kf-table-wrap">
-              <table className="kf-table">
+            <div className="kf-table-wrap kf-poultry-table-wrap">
+              <table className="kf-table kf-poultry-table">
                 <thead>
                   <tr>
                     <th>Flock / Breed</th>
@@ -716,16 +718,19 @@ export default function PoultryView() {
 
                     return (
                       <tr key={b.id}>
-                        <td>
-                          <strong>{b.breed}</strong>
+                        <td data-label="Flock / Breed">
+                          <div className="kf-mobile-card-heading">
+                            <strong>{b.breed}</strong>
+                            <span className="kf-mobile-row-badge"><Badge tone={stageResult.tone}>{stageResult.stageLabel}</Badge></span>
+                          </div>
                           <div style={{ fontSize: 12, color: "var(--kf-text-muted)" }}>{b.purpose}</div>
                         </td>
-                        <td>
+                        <td className="kf-poultry-nowrap" data-label="Stage">
                           <Badge tone={stageResult.tone}>
                             {stageResult.stageLabel}
                           </Badge>
                         </td>
-                        <td>
+                        <td data-label="Age & Stage">
                           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                               <strong>{ageInfo.formatted}</strong>
@@ -747,22 +752,22 @@ export default function PoultryView() {
                             )}
                           </div>
                         </td>
-                        <td>{b.initialCount.toLocaleString()}</td>
-                        <td>
+                        <td className="kf-poultry-nowrap" data-label="Initial Birds">{b.initialCount.toLocaleString()}</td>
+                        <td className="kf-poultry-nowrap" data-label="Current Live">
                           <strong>{b.currentCount.toLocaleString()}</strong>
                         </td>
-                        <td>{losses > 0 ? `${losses} birds` : "0"}</td>
-                        <td>
+                        <td className="kf-poultry-nowrap" data-label="Losses">{losses > 0 ? `${losses} birds` : "0"}</td>
+                        <td className="kf-poultry-nowrap" data-label="Mortality %">
                           {isHighLoss ? (
                             <Badge tone="red">{lossPct.toFixed(1)}%</Badge>
                           ) : (
                             <Badge tone="slate">{lossPct.toFixed(1)}%</Badge>
                           )}
                         </td>
-                        <td>{b.dateAdded ? b.dateAdded.slice(0, 10) : "—"}</td>
-                        <td>
+                        <td data-label="Added Date">{b.dateAdded ? b.dateAdded.slice(0, 10) : "—"}</td>
+                        <td data-label="Actions">
                           <div className="kf-actions-cell">
-                            {stageResult.canRecordEggs ? (
+                            {stageResult.canRecordEggs && (
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -771,22 +776,26 @@ export default function PoultryView() {
                               >
                                 Egg Production
                               </Button>
-                            ) : stageResult.canRecordMeat ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setProductionBatch(b)}
-                              >
+                            )}
+                            {stageResult.canRecordMeat ? (
+                              <Button variant="ghost" size="sm" onClick={() => setMeatProductionBatch(b)}>
                                 Meat Production
                               </Button>
-                            ) : (
+                            ) : classifyPoultryType(b.purpose) === "broiler" && b.currentCount > 0 ? (
+                              <>
+                                <span style={{ fontSize: 12, color: "var(--kf-text-muted)", whiteSpace: "nowrap" }}>Weight checks available</span>
+                                <Button variant="ghost" size="sm" onClick={() => setMeatProductionBatch(b)}>Record weight check</Button>
+                              </>
+                            ) : !stageResult.canRecordEggs && classifyPoultryType(b.purpose) !== "broiler" ? (
                               <span
                                 title={stageResult.disabledReason}
                                 style={{ fontSize: 12, color: "var(--kf-text-muted)", whiteSpace: "nowrap" }}
                               >
-                                {stageResult.nextStageInfo || stageResult.disabledReason || "Not eligible"}
+                                {stageResult.stage === "chick" || stageResult.stage === "grower"
+                                  ? `Eggs from week ${classifyPoultryType(b.purpose) === "dual-purpose" ? 20 : 18}`
+                                  : stageResult.nextStageInfo || stageResult.disabledReason || "Not eligible"}
                               </span>
-                            )}
+                            ) : null}
                             <IconButton
                               label="Edit"
                               icon={<Pencil size={16} />}
@@ -848,6 +857,14 @@ export default function PoultryView() {
           records={productionRecords}
           onRecordSaved={refreshPoultry}
           allPoultry={poultry}
+        />
+      )}
+      {meatProductionBatch && (
+        <PoultryMeatModal
+          open={!!meatProductionBatch}
+          onClose={() => setMeatProductionBatch(null)}
+          batch={meatProductionBatch}
+          onRecordSaved={refreshPoultry}
         />
       )}
     </main>

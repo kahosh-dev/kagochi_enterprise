@@ -196,6 +196,209 @@ describe("farm records", () => {
     assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
   });
 
+  it("uses confirmed calving history for milk eligibility and preserves unknown first-calving dates", async () => {
+    const confirmed = await alice.post("/api/farm/livestock").send({
+      name: "Confirmed Cow", type: "Cattle", breed: "Friesian", sex: "female",
+      ageYears: 4, dateOfBirth: "2022-01-01", dateAdded: today,
+    });
+    assert.equal(confirmed.status, 201, JSON.stringify(confirmed.body));
+
+    const saved = await alice.post("/api/farm/livestock/confirm-calvings").send({
+      confirmations: [{ livestockId: confirmed.body.id, priorCalvings: 2, firstCalvedOn: "2024-06-01" }],
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+
+    const allowed = await alice.post("/api/farm/production").send({
+      type: "milk", quantity: 1, unit: "litres", date: "2024-06-01", targetId: confirmed.body.id,
+    });
+    assert.equal(allowed.status, 201, JSON.stringify(allowed.body));
+    const beforeFirstCalving = await alice.post("/api/farm/production").send({
+      type: "milk", quantity: 1, unit: "litres", date: "2024-05-31", targetId: confirmed.body.id,
+    });
+    assert.equal(beforeFirstCalving.status, 422);
+    assert.match(beforeFirstCalving.body.error, /first calving|calving date/i);
+
+    const earlierRecordedCalving = await alice.post("/api/farm/calving_events").send({
+      damId: confirmed.body.id,
+      damName: "Confirmed Cow",
+      calvingDate: "2024-01-01",
+    });
+    assert.equal(earlierRecordedCalving.status, 201, JSON.stringify(earlierRecordedCalving.body));
+    const milkAfterRecordedCalving = await alice.post("/api/farm/production").send({
+      type: "milk", quantity: 1, unit: "litres", date: "2024-03-01", targetId: confirmed.body.id,
+    });
+    assert.equal(milkAfterRecordedCalving.status, 201, JSON.stringify(milkAfterRecordedCalving.body));
+
+    const unknownDateCow = await alice.post("/api/farm/livestock").send({
+      name: "Unknown First Calving", type: "Cattle", breed: "Ayrshire", sex: "female",
+      ageYears: 4, dateOfBirth: "2022-01-01", dateAdded: today,
+    });
+    assert.equal(unknownDateCow.status, 201, JSON.stringify(unknownDateCow.body));
+    const unknownDateConfirmation = await alice.post("/api/farm/livestock/confirm-calvings").send({
+      confirmations: [{ livestockId: unknownDateCow.body.id, priorCalvings: 1 }],
+    });
+    assert.equal(unknownDateConfirmation.status, 200, JSON.stringify(unknownDateConfirmation.body));
+    const legacyMilk = await alice.post("/api/farm/production").send({
+      type: "milk", quantity: 1, unit: "litres", date: "2024-01-01", targetId: unknownDateCow.body.id,
+    });
+    assert.equal(legacyMilk.status, 201, JSON.stringify(legacyMilk.body));
+  });
+
+  it("scopes cow confirmations to the owner, audits them, and applies bulk confirmations atomically", async () => {
+    const first = await alice.post("/api/farm/livestock").send({
+      name: "Bulk Cow One", type: "Cattle", breed: "Friesian", sex: "female",
+      ageYears: 4, dateOfBirth: "2022-01-01", dateAdded: today,
+    });
+    const second = await alice.post("/api/farm/livestock").send({
+      name: "Bulk Cow Two", type: "Cattle", breed: "Jersey", sex: "female",
+      ageYears: 4, dateOfBirth: "2022-01-01", dateAdded: today,
+    });
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+    assert.equal(second.status, 201, JSON.stringify(second.body));
+
+    const foreign = await bob.post("/api/farm/livestock/confirm-calvings").send({
+      confirmations: [{ livestockId: first.body.id, priorCalvings: 1 }],
+    });
+    assert.equal(foreign.status, 404);
+    assert.equal(
+      Number((store.db.prepare("SELECT prior_calvings FROM livestock WHERE id = ?").get(first.body.id) as { prior_calvings: number }).prior_calvings),
+      0,
+    );
+
+    const partial = await alice.post("/api/farm/livestock/confirm-calvings").send({
+      confirmations: [
+        { livestockId: first.body.id, priorCalvings: 2 },
+        { livestockId: "missing-livestock-id", priorCalvings: 1 },
+      ],
+    });
+    assert.equal(partial.status, 404);
+    assert.equal(
+      Number((store.db.prepare("SELECT prior_calvings FROM livestock WHERE id = ?").get(first.body.id) as { prior_calvings: number }).prior_calvings),
+      0,
+    );
+    const ownerId = (store.db.prepare("SELECT owner_id FROM livestock WHERE id = ?").get(first.body.id) as { owner_id: string }).owner_id;
+    assert.equal(
+      Number((store.db.prepare("SELECT COUNT(*) AS count FROM event_audit_log WHERE owner_id = ? AND event_id = ?").get(
+        ownerId,
+        first.body.id,
+      ) as { count: number }).count),
+      0,
+    );
+
+    const saved = await alice.post("/api/farm/livestock/confirm-calvings").send({
+      confirmations: [
+        { livestockId: first.body.id, priorCalvings: 2 },
+        { livestockId: second.body.id, priorCalvings: 1, firstCalvedOn: "2024-01-01" },
+      ],
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(
+      Number((store.db.prepare("SELECT COUNT(*) AS count FROM event_audit_log WHERE owner_id = ? AND event_id = ?").get(
+        ownerId,
+        first.body.id,
+      ) as { count: number }).count),
+      1,
+    );
+  });
+
+  it("validates and owner-scopes cattle and batch weight records", async () => {
+    const bull = await alice.post("/api/farm/livestock").send({
+      name: "Weight Test Bull", type: "Cattle", breed: "Boran", sex: "male",
+      ageYears: 2, dateOfBirth: "2024-01-01", dateAdded: today,
+    });
+    const batch = await alice.post("/api/farm/poultry").send({
+      breed: "Broiler", purpose: "Broiler", initialCount: 20, currentCount: 20,
+      hatchDate: today, ageWeeks: 1, dateAdded: today,
+    });
+    assert.equal(bull.status, 201, JSON.stringify(bull.body));
+    assert.equal(batch.status, 201, JSON.stringify(batch.body));
+
+    const invalid = await alice.post("/api/farm/weight_records").send({
+      targetType: "cattle", targetId: bull.body.id, date: today, weightKg: 0, sampleSize: 1,
+    });
+    assert.equal(invalid.status, 400);
+
+    const recorded = await alice.post("/api/farm/weight_records").send({
+      targetType: "cattle", targetId: bull.body.id, date: today, weightKg: 420.5, sampleSize: 1, notes: "Market check",
+    });
+    assert.equal(recorded.status, 201, JSON.stringify(recorded.body));
+    const poultryWeight = await alice.post("/api/farm/weight_records").send({
+      targetType: "poultry", targetId: batch.body.id, date: today, weightKg: 1.4, sampleSize: 5,
+    });
+    assert.equal(poultryWeight.status, 201, JSON.stringify(poultryWeight.body));
+
+    const foreign = await bob.post("/api/farm/weight_records").send({
+      targetType: "cattle", targetId: bull.body.id, date: today, weightKg: 430, sampleSize: 1,
+    });
+    assert.equal(foreign.status, 404);
+  });
+
+  it("harvests one bull once and blocks later animal records", async () => {
+    const bull = await alice.post("/api/farm/livestock").send({
+      name: "Harvest Bull", type: "Cattle", breed: "Boran", sex: "male",
+      ageYears: 3, dateOfBirth: "2023-01-01", dateAdded: today,
+    });
+    assert.equal(bull.status, 201, JSON.stringify(bull.body));
+    const harvest = {
+      targetId: bull.body.id, targetName: "Harvest Bull", species: "cattle",
+      date: today, countHarvested: 1, totalWeightKg: 380, averageWeightKg: 380,
+      sellingPricePerKg: 800, totalRevenue: 304000, destination: "sold",
+    };
+    const key = `bull-harvest-${crypto.randomUUID()}`;
+    const recorded = await alice.post("/api/farm/meat_production").set("Idempotency-Key", key).send(harvest);
+    assert.equal(recorded.status, 201, JSON.stringify(recorded.body));
+    const replay = await alice.post("/api/farm/meat_production").set("Idempotency-Key", key).send(harvest);
+    assert.equal(replay.status, 200);
+    assert.equal(
+      Number((store.db.prepare("SELECT COUNT(*) AS count FROM population_events WHERE owner_id = (SELECT owner_id FROM livestock WHERE id = ?) AND target_id = ? AND event_type = 'sale'").get(
+        bull.body.id,
+        bull.body.id,
+      ) as { count: number }).count),
+      1,
+    );
+    const listed = await alice.get("/api/farm/livestock");
+    assert.equal(listed.body.livestock.find((animal: { id: string }) => animal.id === bull.body.id).stageLabel, "Sold");
+
+    const laterWeight = await alice.post("/api/farm/weight_records").send({
+      targetType: "cattle", targetId: bull.body.id, date: today, weightKg: 390, sampleSize: 1,
+    });
+    assert.equal(laterWeight.status, 422);
+  });
+
+  it("records sale income atomically with a retry-safe harvest and keeps edits/deletes in sync", async () => {
+    const batch = await alice.post("/api/farm/poultry").send({
+      breed: "Broiler", purpose: "Broiler", initialCount: 20, currentCount: 20,
+      hatchDate: "2026-01-01", ageWeeks: 52, dateAdded: today,
+    });
+    assert.equal(batch.status, 201, JSON.stringify(batch.body));
+    const idempotencyKey = `income-harvest-${crypto.randomUUID()}`;
+    const harvestInput = {
+      targetId: batch.body.id, targetName: "Broiler", species: "poultry",
+      date: today, countHarvested: 1, totalWeightKg: 2, averageWeightKg: 2,
+      sellingPricePerKg: 50, totalRevenue: 100, destination: "sold", recordIncome: true,
+    };
+    const saved = await alice.post("/api/farm/meat_production")
+      .set("Idempotency-Key", idempotencyKey)
+      .send(harvestInput);
+    assert.equal(saved.status, 201, JSON.stringify(saved.body));
+    const replay = await alice.post("/api/farm/meat_production")
+      .set("Idempotency-Key", idempotencyKey)
+      .send(harvestInput);
+    assert.equal(replay.status, 200);
+    let income = store.db.prepare("SELECT id, amount FROM income WHERE id = (SELECT income_id FROM meat_production WHERE id = ?)").get(saved.body.id) as { id: string; amount: number };
+    assert.equal(Number(income.amount), 100);
+
+    const updated = await alice.put(`/api/farm/meat_production/${saved.body.id}`).send({
+      ...harvestInput, countHarvested: 1, totalWeightKg: 3, averageWeightKg: 3,
+      sellingPricePerKg: 60, totalRevenue: 180,
+    });
+    assert.equal(updated.status, 200, JSON.stringify(updated.body));
+    income = store.db.prepare("SELECT id, amount FROM income WHERE id = (SELECT income_id FROM meat_production WHERE id = ?)").get(saved.body.id) as { id: string; amount: number };
+    assert.equal(Number(income.amount), 180);
+    assert.equal((await alice.delete(`/api/farm/meat_production/${saved.body.id}`)).status, 200);
+    assert.equal(Number((store.db.prepare("SELECT COUNT(*) AS count FROM income WHERE id = ?").get(income.id) as { count: number }).count), 0);
+  });
+
   it("rejects invalid population, survivor, and mortality query parameters", async () => {
     const invalidPopulationEvents = await alice.get("/api/farm/population-events?species=sheep");
     assert.equal(invalidPopulationEvents.status, 400);

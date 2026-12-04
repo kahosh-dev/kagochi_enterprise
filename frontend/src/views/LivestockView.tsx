@@ -6,8 +6,17 @@ import {
   deleteLivestock,
   loadProduction,
   loadPopulationEvents,
+  confirmLivestockCalvings,
+  addCalvingEvent,
+  addWeightRecord,
+  addHarvestRecord,
 } from "../services/storage";
-import type { LivestockAnimal, ProductionRecord, PopulationEvent } from "../types/farm";
+import type {
+  LivestockAnimal,
+  LivestockCalvingConfirmation,
+  ProductionRecord,
+  PopulationEvent,
+} from "../types/farm";
 import {
   Beef,
   Calendar,
@@ -40,6 +49,7 @@ import {
   getCalendarMonthsBetween,
 } from "../utils/age";
 import { computeCattleStage } from "../utils/stageEngine";
+import { LIFE_STAGE_CONFIG } from "../config/lifeStages";
 
 const CATEGORY_OPTIONS = [
   { value: "all", label: "All Herd" },
@@ -55,6 +65,13 @@ export default function LivestockView() {
   const [productionRecords, setProductionRecords] = useState<ProductionRecord[]>([]);
   const [popEvents, setPopEvents] = useState<PopulationEvent[]>([]);
   const [productionAnimal, setProductionAnimal] = useState<LivestockAnimal | null>(null);
+  const [confirmAnimal, setConfirmAnimal] = useState<LivestockAnimal | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewChecked, setReviewChecked] = useState<Record<string, boolean>>({});
+  const [reviewCounts, setReviewCounts] = useState<Record<string, string>>({});
+  const [reviewDates, setReviewDates] = useState<Record<string, string>>({});
+  const [confirmationCount, setConfirmationCount] = useState("1");
+  const [confirmationDate, setConfirmationDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -79,6 +96,26 @@ export default function LivestockView() {
   const [ageVal, setAgeVal] = useState<string>("2");
   const [ageUnit, setAgeUnit] = useState<"days" | "weeks" | "months" | "years">("years");
   const [isBirthDateEstimated, setIsBirthDateEstimated] = useState<boolean>(false);
+  const [hasCalvedBefore, setHasCalvedBefore] = useState(false);
+  const [priorCalvings, setPriorCalvings] = useState("1");
+  const [firstCalvedOn, setFirstCalvedOn] = useState("");
+  const [calvingAnimal, setCalvingAnimal] = useState<LivestockAnimal | null>(null);
+  const [calvingDate, setCalvingDate] = useState(getNairobiToday());
+  const [calfName, setCalfName] = useState("");
+  const [calfTag, setCalfTag] = useState("");
+  const [calfSex, setCalfSex] = useState<"female" | "male">("female");
+  const [calvingNotes, setCalvingNotes] = useState("");
+  const [weightAnimal, setWeightAnimal] = useState<LivestockAnimal | null>(null);
+  const [weightDate, setWeightDate] = useState(getNairobiToday());
+  const [weightKg, setWeightKg] = useState("");
+  const [weightNotes, setWeightNotes] = useState("");
+  const [harvestAnimal, setHarvestAnimal] = useState<LivestockAnimal | null>(null);
+  const [harvestDate, setHarvestDate] = useState(getNairobiToday());
+  const [harvestWeightKg, setHarvestWeightKg] = useState("");
+  const [harvestDestination, setHarvestDestination] = useState<"sold" | "home_use" | "slaughtered">("sold");
+  const [harvestPricePerKg, setHarvestPricePerKg] = useState("");
+  const [harvestNotes, setHarvestNotes] = useState("");
+  const [harvestIdempotencyKey, setHarvestIdempotencyKey] = useState("");
 
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -224,6 +261,9 @@ export default function LivestockView() {
     setAgeUnit("years");
     setAgeEntryMode("date");
     setIsBirthDateEstimated(false);
+    setHasCalvedBefore(false);
+    setPriorCalvings("1");
+    setFirstCalvedOn("");
     setErrorMsg("");
   }
 
@@ -237,6 +277,9 @@ export default function LivestockView() {
         (animal.ageYears < 0.5 ? "calf" : animal.ageYears < 2 ? "heifer" : animal.sex === "male" ? "bull" : "cow")
     );
     setSex((animal.sex as any) || "female");
+    setHasCalvedBefore(Boolean(animal.priorCalvings) || Boolean(animal.hasCalved));
+    setPriorCalvings(String(animal.priorCalvings || 1));
+    setFirstCalvedOn(animal.firstCalvedOn || "");
     setDamId(animal.damId || "");
     setNotes(animal.notes || "");
     setDateAdded(animal.dateAdded ? animal.dateAdded.slice(0, 10) : getNairobiToday());
@@ -297,6 +340,10 @@ export default function LivestockView() {
         notes: notes.trim(),
         dateOfBirth: finalDob,
         isBirthDateEstimated,
+        priorCalvings: sex === "female" && getCalendarMonthsBetween(finalDob, getNairobiToday()) >= 12 && hasCalvedBefore
+          ? Math.max(1, Number(priorCalvings) || 1)
+          : 0,
+        firstCalvedOn: hasCalvedBefore ? firstCalvedOn : "",
       };
 
       if (editingId) {
@@ -317,29 +364,115 @@ export default function LivestockView() {
     }
   }
 
-  async function handlePromoteCategory(animal: LivestockAnimal, nextCategory: "heifer" | "cow" | "young_bull" | "bull") {
+  async function saveConfirmations(confirmations: LivestockCalvingConfirmation[]) {
     try {
       setSaving(true);
-      await updateLivestock(animal.id, {
-        name: animal.name,
-        type: "Cattle",
-        breed: animal.breed,
-        ageYears: animal.ageYears,
-        dateAdded: animal.dateAdded,
-        category: nextCategory === "young_bull" ? "bull" : nextCategory,
-        tagNumber: animal.tagNumber || "",
-        sex: animal.sex || "female",
-        damId: animal.damId || "",
-        status: animal.status || "active",
-        notes: `${animal.notes ? animal.notes + " | " : ""}Promoted to ${nextCategory.toUpperCase()} on ${getNairobiToday()}`,
-        dateOfBirth: animal.dateOfBirth,
-        isBirthDateEstimated: animal.isBirthDateEstimated,
-      });
-      setSuccessMsg(`${animal.name} has been transitioned to ${nextCategory.toUpperCase()}.`);
+      await confirmLivestockCalvings(confirmations);
+      setSuccessMsg(`${confirmations.length} cow confirmation${confirmations.length === 1 ? "" : "s"} saved.`);
+      setConfirmAnimal(null);
+      setReviewOpen(false);
       await refreshAnimals();
-    } catch (err) {
-      console.error(err);
-      setErrorMsg("Failed to transition category.");
+    } catch (error) {
+      console.error(error);
+      setErrorMsg(error instanceof Error ? error.message : "Failed to confirm calving history.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openCowReview() {
+    const heifers = animals.filter((animal) => {
+      const { ageInfo, stageResult } = getAnimalAgeInfo(animal);
+      const hasMilkRecords = productionRecords.some((record) => record.targetId === animal.id && record.type === "milk");
+      return stageResult.stage === "heifer" && (ageInfo.months >= 24 || hasMilkRecords);
+    });
+    setReviewChecked(Object.fromEntries(heifers.map((animal) => [
+      animal.id,
+      Boolean(animal.notes && /promoted to cow/i.test(animal.notes) && !animal.hasCalved),
+    ])));
+    setReviewCounts(Object.fromEntries(heifers.map((animal) => [animal.id, String(animal.priorCalvings || 1)])));
+    setReviewDates(Object.fromEntries(heifers.map((animal) => [animal.id, animal.firstCalvedOn || ""])));
+    setReviewOpen(true);
+  }
+
+  async function handleRecordCalving() {
+    if (!calvingAnimal) return;
+    try {
+      setSaving(true);
+      await addCalvingEvent({
+        damId: calvingAnimal.id,
+        damName: calvingAnimal.name,
+        calvingDate,
+        calvingEase: "normal",
+        notes: calvingNotes,
+        calves: [{ name: calfName, tag: calfTag, sex: calfSex, outcome: "alive" }],
+      });
+      setCalvingAnimal(null);
+      setCalvingNotes("");
+      setCalfName("");
+      setCalfTag("");
+      setSuccessMsg(`Calving recorded for ${calvingAnimal.name}.`);
+      await refreshAnimals();
+    } catch (error) {
+      console.error(error);
+      setErrorMsg(error instanceof Error ? error.message : "Failed to record calving.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRecordWeight() {
+    if (!weightAnimal) return;
+    try {
+      setSaving(true);
+      await addWeightRecord({
+        targetType: "cattle",
+        targetId: weightAnimal.id,
+        date: weightDate,
+        weightKg: Number(weightKg),
+        sampleSize: 1,
+        notes: weightNotes,
+      });
+      setWeightAnimal(null);
+      setWeightKg("");
+      setWeightNotes("");
+      setSuccessMsg(`Weight record saved for ${weightAnimal.name}.`);
+    } catch (error) {
+      console.error(error);
+      setErrorMsg(error instanceof Error ? error.message : "Failed to save weight record.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleHarvestAnimal() {
+    if (!harvestAnimal) return;
+    const totalWeightKg = Number(harvestWeightKg);
+    const sellingPricePerKg = Number(harvestPricePerKg || 0);
+    try {
+      setSaving(true);
+      await addHarvestRecord({
+        targetId: harvestAnimal.id,
+        targetName: harvestAnimal.name,
+        species: "cattle",
+        date: harvestDate,
+        countHarvested: 1,
+        totalWeightKg,
+        averageWeightKg: totalWeightKg,
+        sellingPricePerKg,
+        totalRevenue: harvestDestination === "sold" ? totalWeightKg * sellingPricePerKg : 0,
+        destination: harvestDestination,
+        notes: harvestNotes,
+      }, harvestIdempotencyKey);
+      setHarvestAnimal(null);
+      setHarvestWeightKg("");
+      setHarvestPricePerKg("");
+      setHarvestNotes("");
+      setSuccessMsg(`${harvestAnimal.name} sale / harvest recorded.`);
+      await refreshAnimals();
+    } catch (error) {
+      console.error(error);
+      setErrorMsg(error instanceof Error ? error.message : "Failed to record sale or harvest.");
     } finally {
       setSaving(false);
     }
@@ -377,6 +510,14 @@ export default function LivestockView() {
       compareAgeByDate(a.dateOfBirth || a.dateAdded, b.dateOfBirth || b.dateAdded, ageSortOrder)
     );
   }, [animals, categoryFilter, ageSortOrder, popEvents]);
+
+  const heifersForReview = useMemo(() => animals.filter((animal) => {
+    const { ageInfo, stageResult } = getAnimalAgeInfo(animal);
+    const hasMilkRecords = productionRecords.some((record) => record.targetId === animal.id && record.type === "milk");
+    return stageResult.stage === "heifer" && (ageInfo.months >= 24 || hasMilkRecords);
+  }), [animals, productionRecords, popEvents]);
+  const showCalvingHistoryFields =
+    sex === "female" && getCalendarMonthsBetween(dateOfBirth, getNairobiToday()) >= 12;
 
   return (
     <main className="kf-page">
@@ -551,6 +692,53 @@ export default function LivestockView() {
                 </select>
               </Field>
 
+              {showCalvingHistoryFields && (
+                <>
+                  <Field label="Has this animal calved before?" htmlFor="hasCalvedBefore">
+                    <select
+                      id="hasCalvedBefore"
+                      value={hasCalvedBefore ? "yes" : "no"}
+                      onChange={(event) => {
+                        const confirmed = event.target.value === "yes";
+                        setHasCalvedBefore(confirmed);
+                        if (confirmed && !priorCalvings) setPriorCalvings("1");
+                        if (!confirmed) {
+                          setPriorCalvings("1");
+                          setFirstCalvedOn("");
+                        }
+                      }}
+                    >
+                      <option value="no">No</option>
+                      <option value="yes">Yes</option>
+                    </select>
+                  </Field>
+                  {hasCalvedBefore && (
+                    <>
+                      <Field label="Number of calvings (optional)" htmlFor="priorCalvings">
+                        <input
+                          id="priorCalvings"
+                          type="number"
+                          min="1"
+                          max="1000"
+                          step="1"
+                          value={priorCalvings}
+                          onChange={(event) => setPriorCalvings(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="Date of first calving (optional)" htmlFor="firstCalvedOn">
+                        <input
+                          id="firstCalvedOn"
+                          type="date"
+                          max={getNairobiToday()}
+                          value={firstCalvedOn}
+                          onChange={(event) => setFirstCalvedOn(event.target.value)}
+                        />
+                      </Field>
+                    </>
+                  )}
+                </>
+              )}
+
               {/* Automatic Age Entry Section */}
               <div className="kf-age-registration">
                 <div className="kf-age-registration__header">
@@ -687,12 +875,17 @@ export default function LivestockView() {
           title={`Cattle Herd Inventory (${animals.length})`}
           subtitle="Age updates automatically every day. Click header to sort by age."
           actions={
-            <Segmented
-              label="Filter by category"
-              options={CATEGORY_OPTIONS}
-              value={categoryFilter}
-              onChange={setCategoryFilter}
-            />
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <Button variant="ghost" size="sm" onClick={openCowReview}>
+                Review cows ({heifersForReview.length})
+              </Button>
+              <Segmented
+                label="Filter by category"
+                options={CATEGORY_OPTIONS}
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+              />
+            </div>
           }
         >
           {loading ? (
@@ -704,8 +897,8 @@ export default function LivestockView() {
               description="Add your calves, heifers, and cows using the form above."
             />
           ) : (
-            <div className="kf-table-wrap">
-              <table className="kf-table">
+            <div className="kf-table-wrap kf-livestock-table-wrap">
+              <table className="kf-table kf-livestock-table">
                 <thead>
                   <tr>
                     <th>Name</th>
@@ -728,25 +921,35 @@ export default function LivestockView() {
                 <tbody>
                   {filteredAnimals.map((a) => {
                     const { ageInfo, stageResult } = getAnimalAgeInfo(a);
+                    const meatTrack = ["bull", "young_bull", "steer"].includes(stageResult.stage) &&
+                      (!a.status || a.status === "active");
 
                     return (
                       <tr key={a.id}>
-                        <td>
-                          <strong>{a.name}</strong>
+                        <td data-label="Animal">
+                          <div className="kf-mobile-card-heading">
+                            <strong>{a.name}</strong>
+                            <span className="kf-mobile-row-badge"><Badge tone={stageResult.tone}>{stageResult.stageLabel}</Badge></span>
+                          </div>
                         </td>
-                        <td>
+                        <td className="kf-livestock-nowrap" data-label="Tag">
                           <span style={{ fontFamily: "monospace" }}>
                             {a.tagNumber || `#${a.id.slice(0, 6)}`}
                           </span>
                         </td>
-                        <td>{a.breed}</td>
-                        <td>
+                        <td className="kf-livestock-nowrap" data-label="Breed">{a.breed}</td>
+                        <td className="kf-livestock-nowrap" data-label="Category">
                           <Badge tone={stageResult.tone}>
                             {stageResult.stageLabel}
                           </Badge>
+                          {stageResult.stage === "heifer" && ageInfo.months >= LIFE_STAGE_CONFIG.cattle.likelyCowReviewMonths && (
+                            <span title="Age suggests cow status, but confirm calving history before enabling milk.">
+                              <Badge tone="amber">Likely a cow: confirm</Badge>
+                            </span>
+                          )}
                         </td>
-                        <td>{a.sex === "male" ? "Male" : a.sex === "female" ? "Female" : "—"}</td>
-                        <td>
+                        <td className="kf-livestock-nowrap" data-label="Sex">{a.sex === "male" ? "Male" : a.sex === "female" ? "Female" : "—"}</td>
+                        <td data-label="Age & Stage">
                           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                               <strong>{ageInfo.formatted}</strong>
@@ -768,17 +971,42 @@ export default function LivestockView() {
                             )}
                           </div>
                         </td>
-                        <td>{a.dateAdded ? a.dateAdded.slice(0, 10) : "—"}</td>
-                        <td>
+                        <td data-label="Date Added">{a.dateAdded ? a.dateAdded.slice(0, 10) : "—"}</td>
+                        <td className="kf-livestock-notes" data-label="Notes">
                           {a.notes ? (
                             <span style={{ fontSize: 12, color: "var(--kf-text-muted)" }}>{a.notes}</span>
                           ) : (
                             "—"
                           )}
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           <div className="kf-actions-cell">
-                            {stageResult.canRecordMilk ? (
+                            {meatTrack ? (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setWeightDate(getNairobiToday());
+                                    setWeightAnimal(a);
+                                  }}
+                                >
+                                  Record Weight
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setHarvestDate(getNairobiToday());
+                                    setHarvestDestination("sold");
+                                    setHarvestIdempotencyKey(globalThis.crypto.randomUUID());
+                                    setHarvestAnimal(a);
+                                  }}
+                                >
+                                  Record Sale / Harvest
+                                </Button>
+                              </>
+                            ) : stageResult.canRecordMilk ? (
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -787,23 +1015,40 @@ export default function LivestockView() {
                               >
                                 Milk Production
                               </Button>
-                            ) : (
+                            ) : stageResult.stage === "heifer" ? (
                               <span
-                                title={stageResult.disabledReason}
+                                title="Milk recording is enabled after a calving event or confirmed prior calving. Age alone never promotes an animal."
                                 style={{ fontSize: 12, color: "var(--kf-text-muted)", whiteSpace: "nowrap" }}
                               >
-                                {stageResult.nextStageInfo || stageResult.disabledReason || "Not applicable"}
+                                Milk starts after first calving
                               </span>
-                            )}
-                            {stageResult.canRecordCalving && (
+                            ) : null}
+                            {!meatTrack && stageResult.canRecordCalving && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => handlePromoteCategory(a, "cow")}
+                                onClick={() => {
+                                  setCalvingDate(getNairobiToday());
+                                  setCalvingAnimal(a);
+                                }}
                               >
                                 Record Calving
                               </Button>
                             )}
+                            {stageResult.stage === "heifer" &&
+                              ageInfo.months >= LIFE_STAGE_CONFIG.cattle.likelyCowReviewMonths && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setConfirmationCount(String(a.priorCalvings || 1));
+                                    setConfirmationDate(a.firstCalvedOn || "");
+                                    setConfirmAnimal(a);
+                                  }}
+                                >
+                                  Confirm as Cow
+                                </Button>
+                              )}
                             <IconButton
                               label="Edit"
                               icon={<Pencil size={16} />}
@@ -854,6 +1099,236 @@ export default function LivestockView() {
         }
       >
         <p>Are you sure you want to delete '{deleteConfirm?.name}'? This cannot be undone.</p>
+      </Modal>
+
+      <Modal
+        open={!!confirmAnimal}
+        onClose={() => setConfirmAnimal(null)}
+        title={`Confirm ${confirmAnimal?.name} as a Cow`}
+        subtitle="This is an explicit confirmation; age alone will not enable milk recording."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmAnimal(null)}>Cancel</Button>
+            <Button
+              loading={saving}
+              onClick={() => confirmAnimal && saveConfirmations([{
+                livestockId: confirmAnimal.id,
+                priorCalvings: Math.max(1, Number(confirmationCount) || 1),
+                ...(confirmationDate ? { firstCalvedOn: confirmationDate } : {}),
+              }])}
+            >
+              Confirm as Cow
+            </Button>
+          </>
+        }
+      >
+        <div className="kf-form-grid">
+          <Field label="Number of calvings" htmlFor="confirmationCount">
+            <input
+              id="confirmationCount"
+              type="number"
+              min="1"
+              max="1000"
+              step="1"
+              value={confirmationCount}
+              onChange={(event) => setConfirmationCount(event.target.value)}
+            />
+          </Field>
+          <Field label="Date of first calving (optional)" htmlFor="confirmationDate">
+            <input
+              id="confirmationDate"
+              type="date"
+              max={getNairobiToday()}
+              value={confirmationDate}
+              onChange={(event) => setConfirmationDate(event.target.value)}
+            />
+          </Field>
+        </div>
+      </Modal>
+
+      <Modal
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        title="Review cows"
+        subtitle="Select only animals you confirm have calved. Nothing is changed until you save."
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setReviewOpen(false)}>Cancel</Button>
+            <Button
+              loading={saving}
+              disabled={!heifersForReview.some((animal) => reviewChecked[animal.id])}
+              onClick={() => saveConfirmations(heifersForReview
+                .filter((animal) => reviewChecked[animal.id])
+                .map((animal) => ({
+                  livestockId: animal.id,
+                  priorCalvings: Math.max(1, Number(reviewCounts[animal.id]) || 1),
+                  ...(reviewDates[animal.id] ? { firstCalvedOn: reviewDates[animal.id] } : {}),
+                })))}
+            >
+              Save selected
+            </Button>
+          </>
+        }
+      >
+        {heifersForReview.length === 0 ? (
+          <EmptyState title="No cows need review" description="No heifers meet the age or milk-record criteria." />
+        ) : (
+          <div className="kf-stack">
+            {heifersForReview.map((animal) => {
+              const priorPromotion = Boolean(animal.notes && /promoted to cow/i.test(animal.notes) && !animal.hasCalved);
+              return (
+                <div key={animal.id} className="kf-panel" style={{ padding: 12 }}>
+                  <label style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(reviewChecked[animal.id])}
+                      onChange={(event) => setReviewChecked((current) => ({ ...current, [animal.id]: event.target.checked }))}
+                    />
+                    <span>
+                      <strong>{animal.name}</strong> · {animal.breed} · {formatAnimalAge(animal.dateOfBirth, "cattle", { legacyAgeYears: animal.ageYears }).formatted}
+                      {priorPromotion && (
+                        <span style={{ display: "block", color: "var(--kf-warning, #d97706)", fontSize: 12 }}>
+                          Old “Promoted to COW” note — confirmation is pre-checked; verify before saving.
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                  <div className="kf-form-grid" style={{ marginTop: 10 }}>
+                    <Field label="Number of calvings" htmlFor={`review-count-${animal.id}`}>
+                      <input
+                        id={`review-count-${animal.id}`}
+                        type="number"
+                        min="1"
+                        max="1000"
+                        step="1"
+                        value={reviewCounts[animal.id] || "1"}
+                        onChange={(event) => setReviewCounts((current) => ({ ...current, [animal.id]: event.target.value }))}
+                      />
+                    </Field>
+                    <Field label="Date of first calving (optional)" htmlFor={`review-date-${animal.id}`}>
+                      <input
+                        id={`review-date-${animal.id}`}
+                        type="date"
+                        max={getNairobiToday()}
+                        value={reviewDates[animal.id] || ""}
+                        onChange={(event) => setReviewDates((current) => ({ ...current, [animal.id]: event.target.value }))}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!calvingAnimal}
+        onClose={() => setCalvingAnimal(null)}
+        title={`Record Calving${calvingAnimal ? ` — ${calvingAnimal.name}` : ""}`}
+        subtitle="This records the calving event and offspring through the existing population ledger."
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCalvingAnimal(null)}>Cancel</Button>
+            <Button loading={saving} onClick={handleRecordCalving}>Save calving</Button>
+          </>
+        }
+      >
+        <div className="kf-form-grid">
+          <Field label="Calving date" htmlFor="calvingDate" required>
+            <input
+              id="calvingDate"
+              type="date"
+              value={calvingDate}
+              max={getNairobiToday()}
+              onChange={(event) => setCalvingDate(event.target.value)}
+              required
+            />
+          </Field>
+          <Field label="Calf name (optional)" htmlFor="calfName">
+            <input id="calfName" value={calfName} onChange={(event) => setCalfName(event.target.value)} />
+          </Field>
+          <Field label="Calf tag (optional)" htmlFor="calfTag">
+            <input id="calfTag" value={calfTag} onChange={(event) => setCalfTag(event.target.value)} />
+          </Field>
+          <Field label="Calf sex" htmlFor="calfSex" required>
+            <select id="calfSex" value={calfSex} onChange={(event) => setCalfSex(event.target.value as "female" | "male")}>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </Field>
+          <Field label="Notes (optional)" htmlFor="calvingNotes" span="full">
+            <input id="calvingNotes" value={calvingNotes} onChange={(event) => setCalvingNotes(event.target.value)} />
+          </Field>
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!weightAnimal}
+        onClose={() => setWeightAnimal(null)}
+        title={`Record Weight${weightAnimal ? ` — ${weightAnimal.name}` : ""}`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setWeightAnimal(null)}>Cancel</Button>
+            <Button loading={saving} disabled={!weightKg || Number(weightKg) <= 0} onClick={handleRecordWeight}>
+              Save weight
+            </Button>
+          </>
+        }
+      >
+        <div className="kf-form-grid">
+          <Field label="Date" htmlFor="cattleWeightDate" required>
+            <input id="cattleWeightDate" type="date" max={getNairobiToday()} value={weightDate} onChange={(event) => setWeightDate(event.target.value)} />
+          </Field>
+          <Field label="Weight (kg)" htmlFor="cattleWeightKg" required>
+            <input id="cattleWeightKg" type="number" min="0.01" step="0.01" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} />
+          </Field>
+          <Field label="Notes (optional)" htmlFor="cattleWeightNotes" span="full">
+            <input id="cattleWeightNotes" value={weightNotes} onChange={(event) => setWeightNotes(event.target.value)} />
+          </Field>
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!harvestAnimal}
+        onClose={() => setHarvestAnimal(null)}
+        title={`Record Sale / Harvest${harvestAnimal ? ` — ${harvestAnimal.name}` : ""}`}
+        subtitle="This records one animal through the transactional population ledger."
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setHarvestAnimal(null)}>Cancel</Button>
+            <Button loading={saving} disabled={!harvestWeightKg || Number(harvestWeightKg) <= 0} onClick={handleHarvestAnimal}>
+              Save sale / harvest
+            </Button>
+          </>
+        }
+      >
+        <div className="kf-form-grid">
+          <Field label="Date" htmlFor="animalHarvestDate" required>
+            <input id="animalHarvestDate" type="date" max={getNairobiToday()} value={harvestDate} onChange={(event) => setHarvestDate(event.target.value)} />
+          </Field>
+          <Field label="Total weight (kg)" htmlFor="animalHarvestWeight" required>
+            <input id="animalHarvestWeight" type="number" min="0.01" step="0.01" value={harvestWeightKg} onChange={(event) => setHarvestWeightKg(event.target.value)} />
+          </Field>
+          <Field label="Destination" htmlFor="animalHarvestDestination" required>
+            <select id="animalHarvestDestination" value={harvestDestination} onChange={(event) => setHarvestDestination(event.target.value as "sold" | "home_use" | "slaughtered")}>
+              <option value="sold">Sold</option>
+              <option value="home_use">Home consumption</option>
+              <option value="slaughtered">Slaughtered</option>
+            </select>
+          </Field>
+          <Field label="Price per kg (optional)" htmlFor="animalHarvestPrice">
+            <input id="animalHarvestPrice" type="number" min="0" step="0.01" value={harvestPricePerKg} onChange={(event) => setHarvestPricePerKg(event.target.value)} />
+          </Field>
+          <Field label="Notes (optional)" htmlFor="animalHarvestNotes" span="full">
+            <input id="animalHarvestNotes" value={harvestNotes} onChange={(event) => setHarvestNotes(event.target.value)} />
+          </Field>
+        </div>
       </Modal>
 
       {/* Individual Animal Production Modal */}

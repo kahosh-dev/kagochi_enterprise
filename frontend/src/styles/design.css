@@ -5311,3 +5311,169 @@ body {
   .kf-welcome-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
   .kf-welcome-stats > div { padding: 7px; }
 }
+
+.kf-meat-header-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kf-meat-history-cards {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .kf-meat-history-desktop {
+    display: none;
+  }
+
+  .kf-meat-history-cards {
+    display: grid;
+    gap: 8px;
+  }
+}
+
+.kf-livestock-table,
+.kf-poultry-table {
+  width: 100%;
+}
+
+.kf-livestock-table th,
+.kf-poultry-table th,
+.kf-livestock-nowrap,
+.kf-poultry-nowrap {
+  white-space: nowrap;
+}
+
+.kf-livestock-table th:nth-child(2),
+.kf-livestock-table th:nth-child(3),
+.kf-livestock-table th:nth-child(4),
+.kf-livestock-table th:nth-child(5) {
+  min-width: 88px;
+}
+
+.kf-livestock-notes {
+  min-width: 140px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.kf-livestock-table td:last-child,
+.kf-poultry-table td:last-child {
+  width: 1%;
+  white-space: normal;
+}
+
+.kf-livestock-table .kf-actions-cell,
+.kf-poultry-table .kf-actions-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.kf-mobile-row-badge {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .kf-livestock-table-wrap,
+  .kf-poultry-table-wrap {
+    overflow: visible;
+  }
+
+  .kf-livestock-table,
+  .kf-poultry-table,
+  .kf-livestock-table tbody,
+  .kf-poultry-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .kf-livestock-table thead,
+  .kf-poultry-table thead {
+    display: none;
+  }
+
+  .kf-livestock-table tbody,
+  .kf-poultry-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .kf-livestock-table tr,
+  .kf-poultry-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    border: 1px solid var(--kf-border, #e5e7eb);
+    border-radius: 12px;
+    background: var(--kf-surface, #fff);
+    overflow: hidden;
+  }
+
+  .kf-livestock-table td,
+  .kf-poultry-table td {
+    display: block;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .kf-livestock-table td::before,
+  .kf-poultry-table td::before {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--kf-text-muted, #6b7280);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    content: attr(data-label);
+  }
+
+  .kf-livestock-table td:first-child,
+  .kf-poultry-table td:first-child,
+  .kf-livestock-table td:last-child,
+  .kf-poultry-table td:last-child,
+  .kf-livestock-table .kf-livestock-notes {
+    grid-column: 1 / -1;
+  }
+
+  .kf-livestock-table td:first-child,
+  .kf-poultry-table td:first-child {
+    font-size: 15px;
+  }
+
+  .kf-mobile-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .kf-mobile-card-heading strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .kf-mobile-row-badge {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .kf-livestock-table td:last-child,
+  .kf-poultry-table td:last-child {
+    width: auto;
+  }
+
+  .kf-livestock-table .kf-actions-cell,
+  .kf-poultry-table .kf-actions-cell {
+    gap: 6px;
+  }
+}

@@ -2,6 +2,9 @@ import type {
   FarmProfile,
   PoultryBatch,
   LivestockAnimal,
+  LivestockCalvingConfirmation,
+  WeightRecord,
+  HarvestRecord,
   ProductionRecord,
   FeedingRecord,
   ExpenseRecord,
@@ -170,6 +173,9 @@ function mapLivestock(row: any): LivestockAnimal {
     dateOfBirth: row.date_of_birth || "",
     isBirthDateEstimated: Boolean(row.is_birth_date_estimated),
     hasCalved: Boolean(Number(row.has_calved || 0)),
+    priorCalvings: Number(row.prior_calvings || 0),
+    firstCalvedOn: row.first_calved_on || "",
+    calvingDates: Array.isArray(row.calving_dates) ? row.calving_dates.map(String) : [],
   };
 }
 
@@ -197,6 +203,8 @@ export async function addLivestock(
       notes: livestock.notes || "",
       dateOfBirth: livestock.dateOfBirth || "",
       isBirthDateEstimated: Boolean(livestock.isBirthDateEstimated),
+      priorCalvings: livestock.priorCalvings ?? 0,
+      firstCalvedOn: livestock.firstCalvedOn || "",
     }),
   });
   return {
@@ -225,8 +233,157 @@ export async function updateLivestock(
       notes: livestock.notes || "",
       dateOfBirth: livestock.dateOfBirth || "",
       isBirthDateEstimated: Boolean(livestock.isBirthDateEstimated),
+      priorCalvings: livestock.priorCalvings,
+      firstCalvedOn: livestock.firstCalvedOn,
     }),
   });
+}
+
+export async function confirmLivestockCalvings(
+  confirmations: LivestockCalvingConfirmation[],
+): Promise<void> {
+  await apiRequest("/api/farm/livestock/confirm-calvings", {
+    method: "POST",
+    body: JSON.stringify({ confirmations }),
+  });
+}
+
+export async function addCalvingEvent(input: {
+  damId: string;
+  damName: string;
+  calvingDate: string;
+  calvingEase: "easy" | "normal" | "difficult" | "assisted";
+  notes: string;
+  calves: { name: string; tag: string; sex: "female" | "male"; outcome: "alive" | "stillborn" }[];
+}): Promise<void> {
+  await apiRequest("/api/farm/calving_events", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+function mapWeightRecord(row: any): WeightRecord {
+  return {
+    id: String(row.id),
+    targetType: row.target_type,
+    targetId: String(row.target_id),
+    date: String(row.date).slice(0, 10),
+    weightKg: Number(row.weight_kg),
+    sampleSize: Number(row.sample_size),
+    notes: row.notes || "",
+  };
+}
+
+export async function loadWeightRecords(): Promise<WeightRecord[]> {
+  const data = await apiRequest<{ weight_records: any[] }>("/api/farm/weight_records");
+  return (data.weight_records || []).map(mapWeightRecord);
+}
+
+export async function addWeightRecord(record: Omit<WeightRecord, "id">): Promise<void> {
+  await apiRequest("/api/farm/weight_records", {
+    method: "POST",
+    body: JSON.stringify({
+      targetType: record.targetType,
+      targetId: record.targetId,
+      date: record.date,
+      weightKg: record.weightKg,
+      sampleSize: record.sampleSize,
+      notes: record.notes || "",
+    }),
+  });
+}
+
+export async function updateWeightRecord(id: string, record: Omit<WeightRecord, "id">): Promise<void> {
+  await apiRequest(`/api/farm/weight_records/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      targetType: record.targetType,
+      targetId: record.targetId,
+      date: record.date,
+      weightKg: record.weightKg,
+      sampleSize: record.sampleSize,
+      notes: record.notes || "",
+    }),
+  });
+}
+
+export async function deleteWeightRecord(id: string): Promise<void> {
+  await apiRequest(`/api/farm/weight_records/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+function mapHarvestRecord(row: any): HarvestRecord {
+  return {
+    id: String(row.id),
+    targetId: String(row.target_id),
+    targetName: row.target_name || "",
+    species: row.species,
+    date: String(row.date).slice(0, 10),
+    countHarvested: Number(row.count_harvested),
+    totalWeightKg: Number(row.total_weight_kg),
+    averageWeightKg: Number(row.average_weight_kg),
+    sellingPricePerKg: Number(row.selling_price_per_kg),
+    totalRevenue: Number(row.total_revenue),
+    destination: row.destination,
+    notes: row.notes || "",
+    eventId: row.event_id || "",
+    incomeId: row.income_id || "",
+  };
+}
+
+export async function loadHarvestRecords(): Promise<HarvestRecord[]> {
+  const data = await apiRequest<{ meat_production: any[] }>("/api/farm/meat_production");
+  return (data.meat_production || []).map(mapHarvestRecord);
+}
+
+export async function addHarvestRecord(
+  record: Omit<HarvestRecord, "id" | "eventId" | "incomeId"> & { recordIncome?: boolean },
+  idempotencyKey: string,
+): Promise<void> {
+  await apiRequest("/api/farm/meat_production", {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({
+      targetId: record.targetId,
+      targetName: record.targetName,
+      species: record.species,
+      date: record.date,
+      countHarvested: record.countHarvested,
+      totalWeightKg: record.totalWeightKg,
+      averageWeightKg: record.averageWeightKg,
+      sellingPricePerKg: record.sellingPricePerKg,
+      totalRevenue: record.totalRevenue,
+      destination: record.destination,
+      notes: record.notes || "",
+      recordIncome: Boolean(record.recordIncome),
+    }),
+  });
+}
+
+export async function updateHarvestRecord(
+  id: string,
+  record: Omit<HarvestRecord, "id" | "eventId" | "incomeId"> & { recordIncome?: boolean },
+): Promise<void> {
+  await apiRequest(`/api/farm/meat_production/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      targetId: record.targetId,
+      targetName: record.targetName,
+      species: record.species,
+      date: record.date,
+      countHarvested: record.countHarvested,
+      totalWeightKg: record.totalWeightKg,
+      averageWeightKg: record.averageWeightKg,
+      sellingPricePerKg: record.sellingPricePerKg,
+      totalRevenue: record.totalRevenue,
+      destination: record.destination,
+      notes: record.notes || "",
+      recordIncome: Boolean(record.recordIncome),
+    }),
+  });
+}
+
+export async function deleteHarvestRecord(id: string): Promise<void> {
+  await apiRequest(`/api/farm/meat_production/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function deleteLivestock(id: string): Promise<void> {
@@ -249,6 +406,7 @@ function mapProduction(row: any): ProductionRecord {
     sellingPrice: Number(row.selling_price || 0),
     animalType: row.animal_type || "",
     groupName: row.group_name || "",
+    targetId: row.target_id || "",
     notes: row.notes || "",
   };
 }

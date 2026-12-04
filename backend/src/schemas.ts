@@ -78,7 +78,24 @@ export const livestockSchema = z.object({
   dateOfBirth: z.string().trim().max(50).optional().default(""),
   isBirthDateEstimated: z.union([z.boolean(), z.number()]).optional().default(false),
   hasCalved: z.union([z.boolean(), z.number()]).optional().default(false),
+  priorCalvings: z.number().int().min(0).max(1000).optional(),
+  firstCalvedOn: z.union([isoDate, z.literal("")]).optional(),
 });
+
+const calvingConfirmationSchema = z.object({
+  livestockId: text(100),
+  priorCalvings: z.number().int().min(1, "Number of calvings must be at least one.").max(1000).default(1),
+  firstCalvedOn: isoDate.optional(),
+});
+
+export const livestockCalvingConfirmationsSchema = z
+  .object({
+    confirmations: z.array(calvingConfirmationSchema).min(1).max(500),
+  })
+  .refine(
+    (data) => new Set(data.confirmations.map((item) => item.livestockId)).size === data.confirmations.length,
+    { message: "Each animal can only be confirmed once per request.", path: ["confirmations"] },
+  );
 
 export const productionSchema = z
   .object({
@@ -186,7 +203,20 @@ export const meatProductionSchema = z.object({
   averageWeightKg: z.number().min(0).max(1_000).default(0),
   sellingPricePerKg: z.number().min(0).max(10_000).default(0),
   totalRevenue: z.number().min(0).max(1_000_000_000).default(0),
-  destination: z.enum(["sold", "home_use", "processing"]).default("sold"),
+  destination: z.enum(["sold", "home_use", "processing", "slaughtered"]).default("sold"),
+  notes: z.string().trim().max(500).default(""),
+  recordIncome: z.boolean().default(false),
+}).refine(
+  (data) => !data.recordIncome || (data.destination === "sold" && data.sellingPricePerKg > 0),
+  { message: "Income can only be recorded for a sold harvest with a price.", path: ["recordIncome"] },
+);
+
+export const weightRecordSchema = z.object({
+  targetType: z.enum(["cattle", "poultry"]),
+  targetId: text(100),
+  date: isoDate,
+  weightKg: z.number().positive("Weight must be greater than zero.").max(100_000),
+  sampleSize: z.number().int().min(1).max(100_000).default(1),
   notes: z.string().trim().max(500).default(""),
 });
 
@@ -296,6 +326,8 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
         date_of_birth: dateOfBirth,
         is_birth_date_estimated: isEstimated,
         has_calved: 0,
+        prior_calvings: d.priorCalvings ?? 0,
+        first_calved_on: d.firstCalvedOn || "",
       };
     },
   },
@@ -424,6 +456,19 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
       notes: d.notes ?? "",
       event_id: "",
       idempotency_key: "",
+      income_id: "",
+    }),
+  },
+  weight_records: {
+    label: "Weight record",
+    schema: weightRecordSchema,
+    toColumns: (d: z.infer<typeof weightRecordSchema>) => ({
+      target_type: d.targetType,
+      target_id: d.targetId,
+      date: d.date,
+      weight_kg: d.weightKg,
+      sample_size: d.sampleSize,
+      notes: d.notes,
     }),
   },
   calving_events: {
