@@ -34,8 +34,9 @@ import {
   Segmented,
   StatCard,
 } from "../components/ui";
-import { SmoothAreaChart, RoundedBarChart, ChartCard } from "../components/charts";
+import { RoundedBarChart } from "../components/charts";
 import type { ChartPoint } from "../components/Chart"; // keep type if needed
+import TrendChart, { type ProductionTrendDay } from "../components/TrendChart";
 import DatePeriodFilter from "../components/DatePeriodFilter";
 import AnimalProductionModal, { type ProductionTarget } from "../components/AnimalProductionModal";
 import { formatAnimalAge } from "../utils/age";
@@ -56,6 +57,17 @@ const VIEW_TABS = [
 ];
 
 const DEFAULT_TRAY_SIZE = 30;
+
+function comparisonBadge(current: number, previous: number, isSingleDay: boolean) {
+  if (previous === 0) return { value: "No earlier data", direction: "flat" as const };
+  const percent = Math.round(((current - previous) / previous) * 100);
+  const direction: "up" | "down" | "flat" = percent > 0 ? "up" : percent < 0 ? "down" : "flat";
+  return {
+    value: `${Math.abs(percent)}% ${isSingleDay ? "vs yesterday" : "vs previous period"}`,
+    direction,
+    good: direction !== "down",
+  };
+}
 
 export default function ProductionView() {
   const [records, setRecords] = useState<ProductionRecord[]>([]);
@@ -103,9 +115,9 @@ export default function ProductionView() {
   const [formSellingPrice, setFormSellingPrice] = useState("");
   const [formNotes, setFormNotes] = useState("");
 
-  async function refreshData() {
+  async function refreshData(showLoading = true) {
     try {
-      setLoading(true);
+      if (showLoading) setLoading(true);
       const [prodData, poultryData, livestockData] = await Promise.all([
         loadProduction(),
         loadPoultry().catch(() => []),
@@ -118,7 +130,7 @@ export default function ProductionView() {
       console.error("Failed to load production data:", error);
       setErrorMsg(error instanceof Error ? error.message : "Failed to load farm production.");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }
 
@@ -170,13 +182,19 @@ export default function ProductionView() {
     }
 
     const daysCount = Math.max(1, period.daysCount);
+    const previousDaysCount = Math.max(
+      1,
+      Math.round(
+        (new Date(`${period.previousTo}T00:00:00Z`).getTime() -
+          new Date(`${period.previousFrom}T00:00:00Z`).getTime()) / 86_400_000,
+      ) + 1,
+    );
     const eggTotalPieces = Math.round(eggTrays * DEFAULT_TRAY_SIZE + eggPieces);
     const totalTraysEquivalent = eggTrays + (eggPieces > 0 ? eggPieces / DEFAULT_TRAY_SIZE : 0);
     const avgDailyTrays = totalTraysEquivalent / daysCount;
     const avgDailyMilk = milkLitres / daysCount;
-
-    const eggComparison = calculateComparison(totalTraysEquivalent, prevEggTrays);
-    const milkComparison = calculateComparison(milkLitres, prevMilkLitres);
+    const previousAvgDailyTrays = prevEggTrays / previousDaysCount;
+    const previousAvgDailyMilk = prevMilkLitres / previousDaysCount;
 
     return {
       eggTrays,
@@ -184,10 +202,12 @@ export default function ProductionView() {
       eggTotalPieces,
       totalTraysEquivalent,
       avgDailyTrays,
-      eggComparison,
+      prevEggTrays,
+      previousAvgDailyTrays,
       milkLitres,
       avgDailyMilk,
-      milkComparison,
+      prevMilkLitres,
+      previousAvgDailyMilk,
       daysCount,
       totalRecordsCount: periodRecords.length,
     };
@@ -473,31 +493,44 @@ export default function ProductionView() {
     }
   }, [periodRecords, period, periodMode]);
 
-  // Last 7 days combined production trend for Today comparison
-  const last7DaysProdPoints = useMemo<ChartPoint[]>(() => {
-    const today = period.to;
-    const points: ChartPoint[] = [];
+  // The trend is independent of the selected period's length, but ends on its end date.
+  const productionTrend = useMemo<ProductionTrendDay[]>(() => {
+    const days = new Map<string, ProductionTrendDay>();
     for (let i = 6; i >= 0; i--) {
-      const d = addDaysToDateStr(today, -i);
-      const dayRecs = records.filter((r) => (r.date || "").slice(0, 10) === d);
-      let milk = 0;
-      let eggs = 0;
-      for (const r of dayRecs) {
-        const qty = Number(r.quantity) || 0;
-        if (r.type === "milk" || r.unit === "litres") {
-          milk += qty;
-        } else {
-          eggs += r.unit === "trays" ? qty : qty / DEFAULT_TRAY_SIZE;
-        }
-      }
-      points.push({
-        label: i === 0 ? "Today" : d.slice(5),
-        value: Math.round((milk + eggs) * 10) / 10,
-        tone: "green",
-      });
+      const date = addDaysToDateStr(period.to, -i);
+      days.set(date, { date, eggTrays: 0, eggPieces: 0, milkLitres: 0 });
     }
-    return points;
+    for (const record of records) {
+      const day = days.get((record.date || "").slice(0, 10));
+      if (!day) continue;
+      const quantity = Number(record.quantity) || 0;
+      if (record.type === "milk" || record.unit === "litres") {
+        day.milkLitres += quantity;
+      } else if (record.type === "eggs") {
+        if (record.unit === "trays") day.eggTrays += quantity;
+        else day.eggPieces += quantity;
+      }
+    }
+    return Array.from(days.values());
   }, [records, period.to]);
+
+  const eggDailyTrend = useMemo(
+    () => productionTrend.map((day) => day.eggTrays + day.eggPieces / DEFAULT_TRAY_SIZE),
+    [productionTrend],
+  );
+  const milkDailyTrend = useMemo(
+    () => productionTrend.map((day) => day.milkLitres),
+    [productionTrend],
+  );
+
+  function openGeneralProductionForm() {
+    setEditingRecordId(null);
+    setFormDate(todayStr);
+    setFormQuantity("");
+    setFormNotes("");
+    setFormSellingPrice("");
+    setIsGeneralFormOpen(true);
+  }
 
   // Open Individual Animal Production Modal
   function openAnimalModal(animal: LivestockAnimal) {
@@ -563,7 +596,7 @@ export default function ProductionView() {
       setEditingRecordId(null);
       setIsGeneralFormOpen(false);
 
-      await refreshData();
+      await refreshData(false);
     } catch (err) {
       console.error(err);
       setErrorMsg(err instanceof Error ? err.message : "Failed to save production record.");
@@ -596,7 +629,7 @@ export default function ProductionView() {
       await deleteProduction(id);
       setDeleteConfirm(null);
       setSuccessMsg("✓ Production record deleted successfully.");
-      await refreshData();
+      await refreshData(false);
     } catch (err) {
       console.error(err);
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete record.");
@@ -617,14 +650,7 @@ export default function ProductionView() {
               <Button
                 variant="primary"
                 icon={<Plus size={16} />}
-                onClick={() => {
-                  setEditingRecordId(null);
-                  setFormDate(todayStr);
-                  setFormQuantity("");
-                  setFormNotes("");
-                  setFormSellingPrice("");
-                  setIsGeneralFormOpen(true);
-                }}
+                onClick={openGeneralProductionForm}
               >
                 Record Farm Yield
               </Button>
@@ -670,7 +696,19 @@ export default function ProductionView() {
         </div>
 
         {loading ? (
-          <EmptyState title="Loading production records…" description="Fetching records from database." />
+          <>
+            <EmptyState title="Loading production records…" description="Fetching records from database." />
+            {(activeTab === "all" || activeTab === "records") && (
+              <TrendChart
+                data={productionTrend}
+                endDate={period.to}
+                today={todayStr}
+                traySize={DEFAULT_TRAY_SIZE}
+                loading
+                onRecordProduction={openGeneralProductionForm}
+              />
+            )}
+          </>
         ) : (
           <>
         {/* 1. FARM PRODUCTION SUMMARY (OVERVIEW) */}
@@ -678,35 +716,56 @@ export default function ProductionView() {
           <Panel
             title="Farm Production Summary"
             subtitle={`Automatically aggregated from individual animals and poultry batches for ${period.label}.`}
+            className="kf-production-summary"
           >
             <div className="kf-grid kf-grid--stats">
               <StatCard
                 label={`Poultry Eggs (${period.label})`}
                 value={`${farmTotals.eggTrays.toFixed(1)} trays`}
-                hint={`= ${farmTotals.eggTotalPieces.toLocaleString()} individual eggs (@ 30/tray)${farmTotals.eggPieces > 0 ? ` + ${farmTotals.eggPieces} pcs` : ""}`}
+                hint={`= ${farmTotals.eggTotalPieces.toLocaleString()} individual eggs (@ ${DEFAULT_TRAY_SIZE}/tray)${farmTotals.eggPieces > 0 ? ` + ${farmTotals.eggPieces} pcs` : ""}`}
                 tone="forest"
                 icon={<Egg size={22} />}
+                trend={comparisonBadge(farmTotals.totalTraysEquivalent, farmTotals.prevEggTrays, period.daysCount === 1)}
+                sparkline={eggDailyTrend}
               />
               <StatCard
                 label={`Cattle Milk (${period.label})`}
                 value={`${farmTotals.milkLitres.toFixed(1)} L`}
-                hint={farmTotals.milkComparison ? farmTotals.milkComparison.text : "No previous period data"}
+                hint="Compared with the equivalent previous period"
                 tone="forest"
                 icon={<Milk size={22} />}
+                trend={comparisonBadge(farmTotals.milkLitres, farmTotals.prevMilkLitres, period.daysCount === 1)}
+                sparkline={milkDailyTrend}
+                sparklineTone="blue"
               />
               <StatCard
                 label="Daily Milk Average"
                 value={`${farmTotals.avgDailyMilk.toFixed(1)} L/day`}
-                hint={`Across ${farmTotals.daysCount} calendar days`}
+                hint={`Calculated across ${farmTotals.daysCount} calendar days in this period`}
                 tone="green"
                 icon={<TrendingUp size={22} />}
+                trend={comparisonBadge(farmTotals.avgDailyMilk, farmTotals.previousAvgDailyMilk, period.daysCount === 1)}
+                sparkline={milkDailyTrend}
+                sparklineTone="blue"
               />
               <StatCard
                 label="Daily Egg Average"
                 value={`${farmTotals.avgDailyTrays.toFixed(1)} trays/day`}
-                hint={`= ${Math.round(farmTotals.avgDailyTrays * DEFAULT_TRAY_SIZE)} eggs per day`}
+                hint={`Calculated across ${farmTotals.daysCount} calendar days in this period · ${Math.round(farmTotals.avgDailyTrays * DEFAULT_TRAY_SIZE)} eggs/day`}
                 tone="green"
                 icon={<TrendingUp size={22} />}
+                trend={comparisonBadge(farmTotals.avgDailyTrays, farmTotals.previousAvgDailyTrays, period.daysCount === 1)}
+                sparkline={eggDailyTrend}
+              />
+            </div>
+
+            <div className="kf-production-trend-slot">
+              <TrendChart
+                data={productionTrend}
+                endDate={period.to}
+                today={todayStr}
+                traySize={DEFAULT_TRAY_SIZE}
+                onRecordProduction={openGeneralProductionForm}
               />
             </div>
 
@@ -723,14 +782,6 @@ export default function ProductionView() {
                       title={`No production recorded yet for ${period.label}`}
                       description="No eggs or milk collected yet for today. Use the buttons below to record today's collection."
                     />
-                    <div style={{ marginTop: "16px", borderTop: "1px solid var(--kf-border, #e2e8f0)", paddingTop: "14px" }}>
-                      <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--kf-text, #1e293b)", marginBottom: "8px" }}>
-                        Recent 7-Day Production Context (Milk L + Egg Equiv)
-                      </div>
-                <ChartCard title="7‑Day Production Trend" subtitle={period.label}>
-                  <SmoothAreaChart data={last7DaysProdPoints} />
-                </ChartCard>
-                    </div>
                   </div>
                 ) : (
                   <div>
@@ -769,14 +820,6 @@ export default function ProductionView() {
                       </div>
                     </div>
 
-                    <div style={{ borderTop: "1px solid var(--kf-border, #e2e8f0)", paddingTop: "14px" }}>
-                      <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--kf-text, #1e293b)", marginBottom: "8px" }}>
-                        Recent 7-Day Production Context (Milk L + Egg Equiv)
-                      </div>
-                <ChartCard title="7‑Day Production Trend" subtitle={period.label}>
-                  <SmoothAreaChart data={last7DaysProdPoints} />
-                </ChartCard>
-                    </div>
                   </div>
                 )
               ) : overallChartPoints.length > 0 && farmTotals.totalRecordsCount > 0 ? (
@@ -1269,7 +1312,7 @@ export default function ProductionView() {
               />
               {formType === "eggs" && formUnit === "trays" && parseFloat(formQuantity) > 0 && (
                 <span style={{ fontSize: "11px", color: "var(--kf-primary)", display: "block", marginTop: "2px" }}>
-                  = {Math.round(parseFloat(formQuantity) * DEFAULT_TRAY_SIZE)} eggs (@ 30/tray)
+                  = {Math.round(parseFloat(formQuantity) * DEFAULT_TRAY_SIZE)} eggs (@ {DEFAULT_TRAY_SIZE}/tray)
                 </span>
               )}
             </Field>
@@ -1285,7 +1328,7 @@ export default function ProductionView() {
                   value={formUnit}
                   onChange={(e) => setFormUnit(e.target.value)}
                 >
-                  <option value="trays">Trays (default 30 eggs/tray)</option>
+                  <option value="trays">Trays (default {DEFAULT_TRAY_SIZE} eggs/tray)</option>
                   <option value="pieces">Pieces (individual eggs)</option>
                 </select>
               )}

@@ -46,6 +46,8 @@ interface StatCardProps {
   onClick?: () => void;
   active?: boolean;
   trend?: { value: string; direction: "up" | "down" | "flat"; good?: boolean };
+  sparkline?: number[];
+  sparklineTone?: "green" | "blue";
 }
 
 export function StatCard({
@@ -60,8 +62,28 @@ export function StatCard({
   onClick,
   active,
   trend,
+  sparkline,
+  sparklineTone = "green",
 }: StatCardProps) {
   const isImageRight = layout === "image-right" && Boolean(image);
+  const sparklinePath = sparkline && sparkline.length > 1
+    ? sparkline.map((value, index) => {
+        const min = Math.min(...sparkline);
+        const range = Math.max(1, Math.max(...sparkline) - min);
+        const x = 4 + (index / (sparkline.length - 1)) * 92;
+        const y = 20 - ((value - min) / range) * 16;
+        return `${index === 0 ? "M" : "L"} ${x} ${y}`;
+      }).join(" ")
+    : "";
+  const sparklineElement = sparklinePath ? (
+    <svg
+      className={`kf-production-trend-sparkline kf-production-trend-sparkline--${sparklineTone}`}
+      viewBox="0 0 100 24"
+      aria-hidden="true"
+    >
+      <path d={sparklinePath} />
+    </svg>
+  ) : null;
 
   const visualElement = image ? (
     <span className={`kf-stat-media${isImageRight ? " kf-stat-media--right" : ""}`}>
@@ -90,6 +112,7 @@ export function StatCard({
             {trend.direction === "up" ? "▲" : trend.direction === "down" ? "▼" : "•"} {trend.value}
           </span>
         )}
+        {sparklineElement}
       </span>
       {visualElement}
     </>
@@ -105,6 +128,7 @@ export function StatCard({
             {trend.direction === "up" ? "▲" : trend.direction === "down" ? "▼" : "•"} {trend.value}
           </span>
         )}
+        {sparklineElement}
       </span>
       {onClick && <ChevronRight className="kf-stat-chevron" size={16} aria-hidden="true" />}
     </>
