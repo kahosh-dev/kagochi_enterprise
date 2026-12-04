@@ -41,18 +41,18 @@ const NAV_SECTIONS: NavSection[] = [
   {
     label: "My Animals",
     items: [
-      { id: "poultry", label: "My Chickens", description: "Chicks, broilers & layers", image: "/images/farm/chicken.webp" },
-      { id: "livestock", label: "My Cattle", description: "Calves, heifers & cows", image: "/images/farm/cow.webp" },
-      { id: "survivors", label: "Animals Alive", description: "Population ledger", image: "/images/farm/chick.webp" },
-      { id: "mortality", label: "Death Tracking", description: "Losses & mortality rates", image: "/images/farm/operating-loss.webp" },
+      { id: "poultry", label: "Poultry Management ", description: "Chicks, broilers & layers", image: "/images/farm/chicken.webp" },
+      { id: "livestock", label: "Livestock Management", description: "Calves, heifers & cows", image: "/images/farm/cow.webp" },
+      { id: "survivors", label: "Survivor Tracking", description: "Population ledger", image: "/images/farm/chick.webp" },
+      { id: "mortality", label: "Mortality Monitor", description: "Losses & mortality rates", image: "/images/farm/operating-loss.webp" },
     ],
   },
   {
     label: "Daily Records",
     items: [
-      { id: "production", label: "Eggs & Milk", description: "Daily production logs", image: "/images/farm/eggs.webp" },
-      { id: "feeding", label: "Feeding", description: "Feed usage & costs", image: "/images/farm/animal-feed.webp" },
-      { id: "expenses", label: "Money In & Out", description: "Income & expenses", image: "/images/farm/farm-income.webp" },
+      { id: "production", label: "Production Records", description: "Daily production logs", image: "/images/farm/eggs.webp" },
+      { id: "feeding", label: "Feeding Management", description: "Feed usage & costs", image: "/images/farm/animal-feed.webp" },
+      { id: "expenses", label: "Expenses Tracking", description: "Income & expenses", image: "/images/farm/farm-income.webp" },
     ],
   },
   {
@@ -64,8 +64,8 @@ const NAV_SECTIONS: NavSection[] = [
   {
     label: "Reports & AI",
     items: [
-      { id: "performance", label: "Money Made & Spent", description: "Profit & loss reports", image: "/images/farm/farm-income.webp" },
-      { id: "advisor", label: "Farm Assistant", description: "AI advice for your farm", icon: <BrainCircuit size={19} strokeWidth={1.5} /> },
+      { id: "performance", label: "Performance Analytics", description: "Profit & loss reports", image: "/images/farm/farm-income.webp" },
+      { id: "advisor", label: "AI Farm Advisor", description: "AI advice for your farm", icon: <BrainCircuit size={19} strokeWidth={1.5} /> },
     ],
   },
 ];
