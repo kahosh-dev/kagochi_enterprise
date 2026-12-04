@@ -1,4 +1,4 @@
-import { Bell, Leaf, Menu, UserRound } from "lucide-react";
+import { Bell, Leaf, Menu, UserRound, X } from "lucide-react";
 
 interface HeaderProps {
   farmName: string;
@@ -35,14 +35,15 @@ function Header({ farmName, userName, activeView = "home", onMenuToggle, isMenuO
       {/* ── Mobile left: hamburger ── */}
       <div className="kf-header-left">
         <button
+          type="button"
           className="kf-menu-button"
           onClick={onMenuToggle}
-          aria-label="Open navigation menu"
+          aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
           aria-haspopup="dialog"
           aria-expanded={isMenuOpen}
           aria-controls="kf-side-nav"
         >
-          <Menu size={20} strokeWidth={1.5} />
+          {isMenuOpen ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
         </button>
 
         {/* Mobile centre brand mark (hidden on desktop via CSS) */}

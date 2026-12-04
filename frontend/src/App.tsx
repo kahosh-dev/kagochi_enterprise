@@ -55,6 +55,7 @@ import {
   logout,
   googleSignIn,
 } from "./services/authService";
+import type { User } from "./services/authService";
 import { getLocalDateString } from "./utils/datePeriod";
 
 // Extend window for Google Identity Services
@@ -81,7 +82,6 @@ declare global {
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
-type User = { id: string; name: string; email: string };
 type AuthField = "name" | "email" | "password" | "confirmPassword";
 
 function App() {
@@ -134,6 +134,14 @@ function App() {
       window.history.back();
     }
   }, []);
+
+  const toggleSideNav = useCallback(() => {
+    if (sideNavOpen) {
+      closeSideNav();
+    } else {
+      openSideNav();
+    }
+  }, [closeSideNav, openSideNav, sideNavOpen]);
 
   useEffect(() => {
     function handlePopState() {
@@ -592,7 +600,7 @@ function App() {
           farmName="Kagochi Farm Enterprise"
           userName={user.name}
           activeView={activeView}
-          onMenuToggle={openSideNav}
+          onMenuToggle={toggleSideNav}
           isMenuOpen={sideNavOpen}
         />
 
@@ -600,7 +608,10 @@ function App() {
           isOpen={sideNavOpen}
           onClose={closeSideNav}
           activeView={activeView}
-          onNavigate={setActiveView}
+          onNavigate={(view) => {
+            if (view !== "admin" || user.role === "admin") setActiveView(view);
+          }}
+          isAdmin={user.role === "admin"}
           userName={user.name}
           userEmail={user.email}
           onLogout={handleLogout}
@@ -636,7 +647,7 @@ function App() {
           {activeView === "vaccinations" && <VaccinationsView />}
           {activeView === "survivors" && <SurvivorView />}
           {activeView === "mortality" && <MortalityView />}
-          {activeView === "admin" && <AdminView />}
+          {activeView === "admin" && user.role === "admin" && <AdminView />}
         </div>
 
         <BottomNav
@@ -651,7 +662,10 @@ function App() {
           open={moreSheetOpen}
           onClose={() => setMoreSheetOpen(false)}
           activeView={activeView}
-          onNavigate={setActiveView}
+          onNavigate={(view) => {
+            if (view !== "admin" || user.role === "admin") setActiveView(view);
+          }}
+          isAdmin={user.role === "admin"}
           onLogout={handleLogout}
         />
       </div>

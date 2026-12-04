@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Leaf, LogIn, Menu, X, ChevronRight, Zap,
   LayoutDashboard, Brain,
@@ -37,6 +38,8 @@ export default function PublicWebsite({ onLogin, onNavigate }: PublicWebsiteProp
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<PublicView>('home');
 
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const homeRef = useRef<HTMLElement>(null);
   const aboutRef = useRef<HTMLElement>(null);
   const featuresRef = useRef<HTMLElement>(null);
@@ -53,6 +56,55 @@ export default function PublicWebsite({ onLogin, onNavigate }: PublicWebsiteProp
     onNavigate(view);
     if (ref) scrollTo(ref);
   }
+
+  useEffect(() => {
+    function closeDrawerAtDesktopWidth() {
+      if (window.innerWidth > 1040) setMobileOpen(false);
+    }
+
+    window.addEventListener('resize', closeDrawerAtDesktopWidth);
+    return () => window.removeEventListener('resize', closeDrawerAtDesktopWidth);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const drawer = drawerRef.current;
+    document.body.classList.add('kf-drawer-lock');
+    closeButtonRef.current?.focus({ preventScroll: true });
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileOpen(false);
+        return;
+      }
+
+      if (event.key !== 'Tab' || !drawer) return;
+      const focusable = Array.from(
+        drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+      ).filter(element => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!drawer.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.classList.remove('kf-drawer-lock');
+      previousFocus?.focus?.({ preventScroll: true });
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     const sections = [
@@ -93,7 +145,7 @@ export default function PublicWebsite({ onLogin, onNavigate }: PublicWebsiteProp
       {/* ===== NAV ===== */}
       <nav className="pub-nav" aria-label="Main navigation">
         <div className="pub-nav-inner">
-          <button className="pub-nav-brand" onClick={() => handleNav('home', homeRef)}>
+          <button type="button" className="pub-nav-brand" onClick={() => handleNav('home', homeRef)}>
             <span className="pub-nav-logo" aria-hidden="true">
               <Leaf size={21} />
             </span>
@@ -115,17 +167,19 @@ export default function PublicWebsite({ onLogin, onNavigate }: PublicWebsiteProp
             ))}
           </div>
           <div className="pub-nav-actions">
-            <button className="pub-nav-get-started" onClick={onLogin}>
+            <button type="button" className="pub-nav-get-started" onClick={onLogin}>
               Get Started
             </button>
-            <button className="pub-nav-login" onClick={onLogin}>
+            <button type="button" className="pub-nav-login" onClick={onLogin}>
               <LogIn size={16} />
               Login
             </button>
             <button
+              type="button"
               className="pub-nav-hamburger"
               onClick={() => setMobileOpen(o => !o)}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+              aria-haspopup="dialog"
               aria-expanded={mobileOpen}
               aria-controls="public-mobile-menu"
             >
@@ -133,13 +187,48 @@ export default function PublicWebsite({ onLogin, onNavigate }: PublicWebsiteProp
             </button>
           </div>
         </div>
-        {mobileOpen && (
-          <div className="pub-mobile-menu" id="public-mobile-menu">
+      </nav>
+      {createPortal(
+        <>
+          <div
+            className={`pub-mobile-backdrop${mobileOpen ? ' is-visible' : ''}`}
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            ref={drawerRef}
+            className={`pub-mobile-drawer${mobileOpen ? ' is-open' : ''}`}
+            id="public-mobile-menu"
+            role="dialog"
+            aria-modal={mobileOpen ? true : undefined}
+            aria-label="Public navigation"
+            aria-hidden={!mobileOpen}
+            inert={!mobileOpen}
+          >
             <div className="pub-mobile-menu-inner">
+              <div className="pub-mobile-drawer-header">
+                <div className="pub-mobile-brand">
+                  <span className="pub-nav-logo" aria-hidden="true"><Leaf size={21} /></span>
+                  <span className="pub-nav-title">
+                    <strong>Kagochi Farm</strong>
+                    <small>Enterprise</small>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  ref={closeButtonRef}
+                  className="pub-mobile-close"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close navigation menu"
+                >
+                  <X size={20} />
+                </button>
+              </div>
               <p className="pub-mobile-menu-label">Explore Kagochi</p>
-              <div className="pub-mobile-links">
+              <nav className="pub-mobile-links" aria-label="Public navigation">
                 {navLinks.map((link, index) => (
                   <button
+                    type="button"
                     key={link.id}
                     className={`pub-mobile-link${activeSection === link.id ? ' active' : ''}`}
                     onClick={() => handleNav(link.id, link.ref)}
@@ -151,20 +240,21 @@ export default function PublicWebsite({ onLogin, onNavigate }: PublicWebsiteProp
                     </span>
                   </button>
                 ))}
-              </div>
+              </nav>
               <div className="pub-mobile-actions">
-                <button className="pub-mobile-get-started" onClick={onLogin}>
+                <button type="button" className="pub-mobile-get-started" onClick={() => handleNav('login')}>
                   Get Started
                 </button>
-                <button className="pub-mobile-login" onClick={onLogin}>
+                <button type="button" className="pub-mobile-login" onClick={() => handleNav('login')}>
                   <LogIn size={17} /> Login
                 </button>
               </div>
               <p className="pub-mobile-menu-note">Smart farm records. Better decisions.</p>
             </div>
-          </div>
-        )}
-      </nav>
+          </aside>
+        </>,
+        document.body
+      )}
 
       {/* ===== SECTION 1: HOME ===== */}
       <section id="section-home" ref={homeRef}>

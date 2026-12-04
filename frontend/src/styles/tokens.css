@@ -72,6 +72,11 @@
   --kf-header-height:      calc(60px + var(--kf-safe-top));
   --kf-bottom-nav-height:  68px;
 
+  /* ── Layering ── */
+  --kf-z-header:           100;
+  --kf-z-drawer-overlay:  1000;
+  --kf-z-drawer:          1010;
+
   /* ── Breakpoints (single source of truth) ──
      Media queries must repeat these values literally (CSS custom properties
      cannot be used inside @media). Keep this list and the queries in

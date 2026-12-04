@@ -40,9 +40,7 @@ export const RoundedBarChart: React.FC<RoundedBarChartProps> = ({
 }) => {
   // Phones get a shorter plot, a legend underneath and fewer x ticks.
   const compact = useMediaQuery('(max-width: 767px)');
-
-  // Determine bar width based on number of points (max 36, min 28)
-  const barWidth = Math.max(28, Math.min(barMaxWidth, Math.floor(720 / Math.max(data.length, 1)) - 4));
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const isStacked = stacked || series.some((s) => s.stacked);
 
@@ -81,8 +79,8 @@ export const RoundedBarChart: React.FC<RoundedBarChartProps> = ({
             name={s.name}
             stackId={isStacked ? 'stack' : undefined}
             radius={[4, 4, 0, 0]}
-            barSize={barWidth}
-            isAnimationActive={true}
+            maxBarSize={barMaxWidth}
+            isAnimationActive={!reduceMotion}
             animationDuration={animation.duration}
             animationEasing={animation.easing}
           >

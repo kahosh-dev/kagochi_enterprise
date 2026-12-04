@@ -16,6 +16,7 @@ import {
 } from "recharts";
 import { Button, Segmented } from "./ui";
 import { formatDisplayDate } from "../utils/datePeriod";
+import { useMediaQuery } from "../utils/useMediaQuery";
 import "./FeedTrendChart.css";
 
 export interface FeedTrendItem {
@@ -111,6 +112,7 @@ export default function FeedTrendChart({
   onAddRecord: () => void;
 }) {
   const [metric, setMetric] = useState<Metric>("cost");
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const chartData = useMemo(() => data.map((point) => {
     const categories = point.items.reduce(
       (totals, item) => {
@@ -189,11 +191,11 @@ export default function FeedTrendChart({
                 <ReferenceLine yAxisId="left" y={averages.commercial} stroke="var(--kf-blue)" strokeDasharray="5 5" />
                 <ReferenceLine yAxisId="right" y={averages.cost} stroke="var(--kf-red)" strokeDasharray="5 5" />
                 <Tooltip content={<FeedTooltip />} />
-                <Bar yAxisId="left" dataKey="concentrates" name={CATEGORY_LABELS.concentrates} stackId="feed" fill="var(--kf-green-600)" />
-                <Bar yAxisId="left" dataKey="fodder" name={CATEGORY_LABELS.fodder} stackId="feed" fill="var(--kf-amber)" />
-                <Bar yAxisId="left" dataKey="commercial" name={CATEGORY_LABELS.commercial} stackId="feed" fill="var(--kf-blue)" />
-                <Line yAxisId="right" dataKey="cost" name="Cost (KES)" type="monotone" stroke="var(--kf-red)" strokeWidth={2} dot />
-                <Scatter yAxisId="left" dataKey="metricTotal" name="Daily values" legendType="none" fill="var(--kf-muted-2)" />
+                <Bar yAxisId="left" dataKey="concentrates" name={CATEGORY_LABELS.concentrates} stackId="feed" fill="var(--kf-green-600)" isAnimationActive={!reduceMotion} />
+                <Bar yAxisId="left" dataKey="fodder" name={CATEGORY_LABELS.fodder} stackId="feed" fill="var(--kf-amber)" isAnimationActive={!reduceMotion} />
+                <Bar yAxisId="left" dataKey="commercial" name={CATEGORY_LABELS.commercial} stackId="feed" fill="var(--kf-blue)" isAnimationActive={!reduceMotion} />
+                <Line yAxisId="right" dataKey="cost" name="Cost (KES)" type="monotone" stroke="var(--kf-red)" strokeWidth={2} dot isAnimationActive={!reduceMotion} />
+                <Scatter yAxisId="left" dataKey="metricTotal" name="Daily values" legendType="none" fill="var(--kf-muted-2)" isAnimationActive={!reduceMotion} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
               </ComposedChart>
             </ResponsiveContainer>
@@ -210,10 +212,10 @@ export default function FeedTrendChart({
                   <ReferenceLine y={averages.fodder} stroke="var(--kf-amber)" strokeDasharray="5 5" />
                   <ReferenceLine y={averages.commercial} stroke="var(--kf-blue)" strokeDasharray="5 5" />
                   <Tooltip content={<FeedTooltip />} />
-                  <Bar dataKey="concentrates" name={CATEGORY_LABELS.concentrates} stackId="mobile-feed" fill="var(--kf-green-600)" />
-                  <Bar dataKey="fodder" name={CATEGORY_LABELS.fodder} stackId="mobile-feed" fill="var(--kf-amber)" />
-                  <Bar dataKey="commercial" name={CATEGORY_LABELS.commercial} stackId="mobile-feed" fill="var(--kf-blue)" />
-                  <Scatter dataKey="metricTotal" legendType="none" fill="var(--kf-muted-2)" />
+                  <Bar dataKey="concentrates" name={CATEGORY_LABELS.concentrates} stackId="mobile-feed" fill="var(--kf-green-600)" isAnimationActive={!reduceMotion} />
+                  <Bar dataKey="fodder" name={CATEGORY_LABELS.fodder} stackId="mobile-feed" fill="var(--kf-amber)" isAnimationActive={!reduceMotion} />
+                  <Bar dataKey="commercial" name={CATEGORY_LABELS.commercial} stackId="mobile-feed" fill="var(--kf-blue)" isAnimationActive={!reduceMotion} />
+                  <Scatter dataKey="metricTotal" legendType="none" fill="var(--kf-muted-2)" isAnimationActive={!reduceMotion} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -226,7 +228,7 @@ export default function FeedTrendChart({
                   <YAxis domain={[0, costAxisTop]} ticks={costTicks} allowDecimals={false} tick={false} axisLine={false} width={0} />
                   <ReferenceLine y={averages.cost} stroke="var(--kf-red)" strokeDasharray="5 5" />
                   <Tooltip content={<FeedTooltip />} />
-                  <Line dataKey="cost" name="Cost (KES)" type="monotone" stroke="var(--kf-red)" strokeWidth={2} dot />
+                  <Line dataKey="cost" name="Cost (KES)" type="monotone" stroke="var(--kf-red)" strokeWidth={2} dot isAnimationActive={!reduceMotion} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

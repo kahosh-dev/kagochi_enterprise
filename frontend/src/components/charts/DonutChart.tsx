@@ -2,6 +2,7 @@
 import React from 'react';
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { GlassTooltip } from './GlassTooltip';
+import { useMediaQuery } from '../../utils/useMediaQuery';
 import { palette, animation } from './chartTheme';
 import { formatNumber } from './formatters';
 
@@ -24,6 +25,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   centerValue,
   emptyLabel = 'No data recorded.',
 }) => {
+  const compact = useMediaQuery('(max-width: 767px)');
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0);
   if (total <= 0) return <div className="kf-chart-empty">{emptyLabel}</div>;
 
@@ -32,7 +35,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   const innerRadius = 50;
 
   return (
-    <ResponsiveContainer width="100%" height={260}>
+    <ResponsiveContainer width="100%" height={compact ? 280 : 260}>
       <PieChart>
         <Tooltip content={<GlassTooltip />} />
         <Pie
@@ -43,7 +46,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           cy="50%"
           outerRadius={radius}
           innerRadius={innerRadius}
-          isAnimationActive={true}
+          isAnimationActive={!reduceMotion}
           animationDuration={animation.duration}
           animationEasing={animation.easing}
         >
@@ -51,13 +54,13 @@ export const DonutChart: React.FC<DonutChartProps> = ({
             <Cell key={`cell-${index}`} fill={entry.color || palette.slate} />
           ))}
         </Pie>
-        <Legend verticalAlign="bottom" height={36} />
+        <Legend verticalAlign="bottom" height={compact ? 52 : 36} />
         {/* centre overlay */}
-        <text x="50%" y="48%" textAnchor="middle" dominantBaseline="middle" style={{ fontSize: '1.2rem', fontWeight: 600 }}>
+        <text x="50%" y="48%" textAnchor="middle" dominantBaseline="middle" style={{ fontSize: compact ? '1.05rem' : '1.2rem', fontWeight: 600 }}>
           {centerValue ?? formatNumber(total)}
         </text>
         {centerLabel && (
-          <text x="50%" y="58%" textAnchor="middle" dominantBaseline="middle" style={{ fontSize: '0.9rem', fill: '#666' }}>
+          <text x="50%" y="58%" textAnchor="middle" dominantBaseline="middle" style={{ fontSize: compact ? '0.8rem' : '0.9rem', fill: '#666' }}>
             {centerLabel}
           </text>
         )}

@@ -898,6 +898,16 @@ export default function LivestockView() {
             />
           ) : (
             <div className="kf-table-wrap kf-livestock-table-wrap">
+              <div className="kf-mobile-sort-controls">
+                <button
+                  type="button"
+                  className="kf-mobile-sort-button"
+                  onClick={() => setAgeSortOrder(ageSortOrder === "asc" ? "desc" : "asc")}
+                  aria-label={`Sort by age, currently ${ageSortOrder === "asc" ? "ascending" : "descending"}. Activate to reverse.`}
+                >
+                  Sort by age: {ageSortOrder === "asc" ? "ascending" : "descending"}
+                </button>
+              </div>
               <table className="kf-table kf-livestock-table">
                 <thead>
                   <tr>
@@ -906,12 +916,15 @@ export default function LivestockView() {
                     <th>Breed</th>
                     <th>Category</th>
                     <th>Sex</th>
-                    <th
-                      style={{ cursor: "pointer", userSelect: "none" }}
-                      onClick={() => setAgeSortOrder(ageSortOrder === "asc" ? "desc" : "asc")}
-                      title="Sort by age"
-                    >
-                      Age & Stage {ageSortOrder === "asc" ? "▲" : "▼"}
+                    <th aria-sort={ageSortOrder === "asc" ? "ascending" : "descending"}>
+                      <button
+                        type="button"
+                        className="kf-table-sort-button"
+                        onClick={() => setAgeSortOrder(ageSortOrder === "asc" ? "desc" : "asc")}
+                        title="Sort by age"
+                      >
+                        Age &amp; Stage <span aria-hidden="true">{ageSortOrder === "asc" ? "▲" : "▼"}</span>
+                      </button>
                     </th>
                     <th>Date Added</th>
                     <th>Notes</th>

@@ -74,10 +74,11 @@ interface MoreSheetProps {
   onClose: () => void;
   activeView: string;
   onNavigate: (view: string) => void;
+  isAdmin: boolean;
   onLogout: () => void;
 }
 
-function MoreSheet({ open, onClose, activeView, onNavigate, onLogout }: MoreSheetProps) {
+function MoreSheet({ open, onClose, activeView, onNavigate, isAdmin, onLogout }: MoreSheetProps) {
   function handleNavigate(id: string) {
     onNavigate(id);
     onClose();
@@ -103,7 +104,7 @@ function MoreSheet({ open, onClose, activeView, onNavigate, onLogout }: MoreShee
       }
     >
       <div className="kf-more-sheet-list">
-        {DESTINATIONS.map((destination) => {
+        {DESTINATIONS.filter((destination) => isAdmin || destination.id !== "admin").map((destination) => {
           const isActive = activeView === destination.id;
           return (
             <button

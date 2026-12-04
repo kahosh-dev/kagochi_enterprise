@@ -31,6 +31,7 @@ export const SmoothAreaChart: React.FC<SmoothAreaChartProps> = ({
   color,
 }) => {
   const compact = useMediaQuery('(max-width: 767px)');
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const lineColor = color || palette.purple;
   const gradientId = `areaGrad-${lineColor.replace('#', '')}`;
 
@@ -70,6 +71,8 @@ export const SmoothAreaChart: React.FC<SmoothAreaChartProps> = ({
           fill={`url(#${gradientId})`}
           strokeWidth={2}
           dot={false}
+          isAnimationActive={!reduceMotion}
+          animationDuration={220}
         />
       </AreaChart>
     </ResponsiveContainer>

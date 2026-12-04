@@ -767,16 +767,21 @@ body.kf-drawer-lock {
 }
 
 @media (max-width: 1023px) {
-  /* design.css declares `height: 100dvh` then `height: 100vh`, so the
-     larger viewport wins on phones. Keep the visible height instead —
-     `top: 0; bottom: 0` already anchors the drawer. */
   .kf-sidebar {
+    width: min(320px, 85vw);
+    max-width: 85vw;
     height: 100dvh;
     max-height: 100dvh;
+    z-index: var(--kf-z-drawer);
+  }
+
+  .kf-sidebar-backdrop {
+    z-index: var(--kf-z-drawer-overlay);
   }
 }
 
-.kf-sidebar-scroll {
+.kf-sidebar .kf-sidebar-scroll {
+  display: block;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -788,6 +793,13 @@ body.kf-drawer-lock {
 .kf-sidebar .kf-sidebar-user:focus-visible {
   outline: 2px solid rgba(255, 255, 255, 0.72);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kf-sidebar,
+  .kf-sidebar-backdrop {
+    transition: none;
+  }
 }
 
 /* Bottom-nav labels ellipsize rather than widening the bar at 320px or
@@ -942,6 +954,29 @@ body.kf-drawer-lock {
   scrollbar-color: var(--kf-border-strong) transparent;
 }
 
+.kf-mobile-sort-controls {
+  display: none;
+}
+
+.kf-table-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: inherit;
+}
+
+.kf-table .kf-table-sort-button:hover:not(:disabled) {
+  color: var(--kf-forest);
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+
 @media (max-width: 767px) {
   .kf-table-wrap {
     /* Scroll shadows: the two opaque gradients scroll *with* the content
@@ -982,6 +1017,29 @@ body.kf-drawer-lock {
   .kf-table thead th,
   .kf-table tbody td {
     padding: 10px 12px;
+  }
+
+  .kf-mobile-sort-controls {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+  }
+
+  .kf-mobile-sort-button {
+    min-height: var(--kf-tap-min);
+    padding: 8px 12px;
+    border: 1px solid var(--kf-border);
+    border-radius: var(--kf-radius-sm);
+    background: var(--kf-white);
+    color: var(--kf-forest);
+    font-weight: 650;
+  }
+
+  .kf-mobile-sort-button:hover:not(:disabled) {
+    background: var(--kf-cream-2);
+    color: var(--kf-forest);
+    transform: none;
+    box-shadow: none;
   }
 }
 
@@ -1095,16 +1153,6 @@ body.kf-drawer-lock {
   padding-left: max(24px, var(--kf-safe-left));
   padding-right: max(24px, var(--kf-safe-right));
   gap: 14px;
-}
-
-/* The dropdown starts below the taller, inset-aware navbar and scrolls
-   internally instead of running past the bottom of a short screen. */
-.pub-mobile-menu {
-  top: calc(72px + var(--kf-safe-top));
-  max-height: calc(100dvh - 72px - var(--kf-safe-top));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-bottom: calc(12px + var(--kf-safe-bottom));
 }
 
 @media (max-width: 640px) {

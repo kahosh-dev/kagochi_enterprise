@@ -5,7 +5,9 @@ import {
   LogOut,
   X,
   Leaf,
+  ShieldCheck,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { DRAWER_QUERY, useMediaQuery } from "../utils/useMediaQuery";
 
 interface SideNavProps {
@@ -13,6 +15,7 @@ interface SideNavProps {
   onClose: () => void;
   activeView: string;
   onNavigate: (view: string) => void;
+  isAdmin: boolean;
   userName: string;
   userEmail?: string;
   onLogout: () => void;
@@ -68,6 +71,12 @@ const NAV_SECTIONS: NavSection[] = [
       { id: "advisor", label: "AI Farm Advisor", description: "AI advice for your farm", icon: <BrainCircuit size={19} strokeWidth={1.5} /> },
     ],
   },
+  {
+    label: "Administration",
+    items: [
+      { id: "admin", label: "Administration", description: "Farm setup, roles & security", icon: <ShieldCheck size={19} strokeWidth={1.5} /> },
+    ],
+  },
 ];
 
 function initials(name: string) {
@@ -91,6 +100,7 @@ export default function SideNav({
   onClose,
   activeView,
   onNavigate,
+  isAdmin,
   userName,
   userEmail,
   onLogout,
@@ -140,10 +150,9 @@ export default function SideNav({
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
+      if (!node.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) {
         event.preventDefault();
-        last.focus();
+        (event.shiftKey ? last : first).focus();
       } else if (!event.shiftKey && document.activeElement === last) {
         event.preventDefault();
         first.focus();
@@ -164,7 +173,7 @@ export default function SideNav({
     onClose();
   }
 
-  return (
+  return createPortal(
     <>
       <div
         className={`kf-sidebar-backdrop${drawerOpen ? " is-visible" : ""}`}
@@ -191,13 +200,13 @@ export default function SideNav({
               <span>Enterprise System</span>
             </div>
           </div>
-          <button ref={closeButtonRef} className="kf-sidebar-close" onClick={onClose} aria-label="Close menu">
+          <button type="button" ref={closeButtonRef} className="kf-sidebar-close" onClick={onClose} aria-label="Close menu">
             <X size={18} />
           </button>
         </div>
 
-        <div className="kf-sidebar-scroll">
-          {NAV_SECTIONS.map((section) => (
+        <nav className="kf-sidebar-scroll" aria-label="Farm navigation">
+          {NAV_SECTIONS.filter((section) => isAdmin || section.label !== "Administration").map((section) => (
             <div key={section.label} className="kf-sidebar-section">
               <p className="kf-sidebar-label">{section.label}</p>
               {section.items.map((item) => {
@@ -225,7 +234,7 @@ export default function SideNav({
               })}
             </div>
           ))}
-        </div>
+        </nav>
 
         <div className="kf-sidebar-foot">
           <div className="kf-sidebar-user">
@@ -242,6 +251,7 @@ export default function SideNav({
           <p className="kf-sidebar-version">Kagochi Farm Enterprise v2.0</p>
         </div>
       </aside>
-    </>
+    </>,
+    document.body
   );
 }
