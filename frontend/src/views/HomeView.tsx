@@ -14,17 +14,9 @@ import {
   Wallet,
   Wheat,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import { loadFarmSummary } from "../services/storage";
-import type { FarmSummaryData } from "../types/farm";
+import { loadFarmSummary, loadFeeding, loadFeedTypes, loadProduction } from "../services/storage";
+import type { FarmSummaryData, FeedingRecord, FeedType, ProductionRecord } from "../types/farm";
+import TrendChart, { type ProductionTrendDay } from "../components/TrendChart";
 import DailyRecordModal from "../components/DailyRecordModal";
 import {
   Badge,
@@ -39,7 +31,10 @@ import {
 import { formatCurrency, formatNumber, percent } from "../utils/format";
 import DatePeriodFilter from "../components/DatePeriodFilter";
 import { usePeriod } from "../context/PeriodContext";
-import { getNairobiDateString } from "../utils/datePeriod";
+import { addDaysToDateStr, getLast7Days, getNairobiDateString } from "../utils/datePeriod";
+import { EGGS_PER_TRAY } from "../utils/production";
+import { summarizeFeedingKg } from "../utils/feedMetrics";
+import { isRecordInDateRange } from "../utils/datePeriod";
 
 interface HomeViewProps {
   poultryCount: number;
@@ -93,6 +88,10 @@ export default function HomeView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+  const [productionRecords, setProductionRecords] = useState<ProductionRecord[]>([]);
+  const [feedingRecords, setFeedingRecords] = useState<FeedingRecord[]>([]);
+  const [feedTypes, setFeedTypes] = useState<FeedType[]>([]);
+  const [trendLoading, setTrendLoading] = useState(true);
 
   const filterParams = useMemo(() => {
     return { from: periodInfo.from, to: periodInfo.to };
@@ -103,14 +102,25 @@ export default function HomeView({
     async function fetchSummary() {
       try {
         setLoading(true);
+        setTrendLoading(true);
         setError("");
-        const data = await loadFarmSummary(filterParams);
-        if (active) setSummary(data);
+        const [data, production, feeding, types] = await Promise.all([
+          loadFarmSummary(filterParams), loadProduction(), loadFeeding(), loadFeedTypes(),
+        ]);
+        if (active) {
+          setSummary(data);
+          setProductionRecords(production);
+          setFeedingRecords(feeding);
+          setFeedTypes(types);
+        }
       } catch (err) {
         console.error("Failed to load farm summary:", err);
         if (active) setError(err instanceof Error ? err.message : "Could not load the farm overview.");
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setTrendLoading(false);
+        }
       }
     }
     fetchSummary();
@@ -121,13 +131,49 @@ export default function HomeView({
 
   async function refreshSummary() {
     try {
-      const data = await loadFarmSummary(filterParams);
+      const [data, production, feeding, types] = await Promise.all([
+        loadFarmSummary(filterParams), loadProduction(), loadFeeding(), loadFeedTypes(),
+      ]);
       setSummary(data);
+      setProductionRecords(production);
+      setFeedingRecords(feeding);
+      setFeedTypes(types);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not refresh the farm overview.");
     }
   }
+
+  const productionTrend = useMemo<ProductionTrendDay[]>(() => {
+    const days = new Map<string, ProductionTrendDay>(
+      getLast7Days(periodInfo.to).map((date): [string, ProductionTrendDay] => [
+        date,
+        { date, eggTrays: 0, eggPieces: 0, milkLitres: 0 },
+      ]),
+    );
+    for (const record of productionRecords) {
+      const day = days.get(record.date.slice(0, 10));
+      if (!day) continue;
+      if (record.type === "milk" || record.unit === "litres") day.milkLitres += Number(record.quantity) || 0;
+      else if (record.type === "eggs") {
+        if (record.unit === "trays") day.eggTrays += Number(record.quantity) || 0;
+        else day.eggPieces += Number(record.quantity) || 0;
+      }
+    }
+    return Array.from(days.values());
+  }, [productionRecords, periodInfo.to]);
+
+  const trendEggTotal = productionTrend.reduce((sum, day) => sum + day.eggTrays + day.eggPieces / EGGS_PER_TRAY, 0);
+  const trendMilkTotal = productionTrend.reduce((sum, day) => sum + day.milkLitres, 0);
+  const trendEndEggs = productionTrend.find((day) => day.date === periodInfo.to);
+  const trendYesterdayEggs = productionTrend.find((day) => day.date === addDaysToDateStr(periodInfo.to, -1));
+  const endEggs = (trendEndEggs?.eggTrays ?? 0) + (trendEndEggs?.eggPieces ?? 0) / EGGS_PER_TRAY;
+  const yesterdayEggs = (trendYesterdayEggs?.eggTrays ?? 0) + (trendYesterdayEggs?.eggPieces ?? 0) / EGGS_PER_TRAY;
+  const eggDeltaBadge = endEggs === 0 && yesterdayEggs === 0
+    ? "— vs yesterday"
+    : yesterdayEggs === 0
+      ? "New vs yesterday"
+      : `${endEggs >= yesterdayEggs ? "▲" : "▼"} ${Math.round(Math.abs((endEggs - yesterdayEggs) / yesterdayEggs) * 100)}% vs yesterday`;
 
   const totalBirds = summary?.population.poultry.currentBirds ?? poultryCount;
   const totalChicks = summary?.population.poultry.chickBirds ?? 0;
@@ -154,7 +200,11 @@ export default function HomeView({
   const milkTotal = milkLines.reduce((sum, line) => sum + line.total, 0);
 
   const feedTotals = summary?.feeding.totalsByUnit ?? [];
-  const feedKg = feedTotals.find((unit) => unit.unit === "kg")?.total ?? 0;
+  const currentFeedRecords = feedingRecords.filter((record) =>
+    isRecordInDateRange(record.date, periodInfo.from, periodInfo.to),
+  );
+  const feedKgSummary = summarizeFeedingKg(currentFeedRecords, feedTypes);
+  const feedKg = feedKgSummary.totalKg ?? 0;
   const feedBags = feedTotals.find((unit) => unit.unit === "bags")?.total ?? 0;
 
   const dueTodayVac = summary?.vaccinations.dueTodayCount ?? 0;
@@ -188,8 +238,10 @@ export default function HomeView({
   const hasAnyFinance = totalIncome > 0 || totalExpenses > 0;
 
   const feedDisplay =
-    feedKg > 0
-      ? `${formatNumber(feedKg)} kg`
+    feedKgSummary.totalKg === null
+      ? "— kg (conversion needed)"
+      : feedKg > 0
+      ? `${formatNumber(feedKg)} kg${feedKgSummary.estimated ? " (estimated)" : ""}`
       : feedBags > 0
         ? `${formatNumber(feedBags)} bags`
         : "No feed logged";
@@ -558,77 +610,32 @@ export default function HomeView({
             </Panel>
 
             <Panel
+              className="kf-home-production-trend"
               title="Production trend"
-              subtitle={`Eggs and milk collected for ${periodInfo.label}`}
+              subtitle="Last 7 days ending on the selected period date"
               actions={
                 <Button variant="ghost" icon={<ChevronRight size={15} />} onClick={() => onNavigate("production")}>
                   View all
                 </Button>
               }
             >
-              {eggsTotal > 0 || milkTotal > 0 ? (
-                <div style={{ height: 220, marginTop: 12 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={[
-                        { name: "Eggs", eggs: eggsTotal, milk: 0 },
-                        { name: "Milk", eggs: 0, milk: milkTotal },
-                      ]}
-                      margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="colorEggs" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="var(--kf-action)" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="var(--kf-action)" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="colorMilk" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#F59E0B" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--kf-border)" />
-                      <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="var(--kf-muted)" />
-                      <YAxis tick={{ fontSize: 11 }} stroke="var(--kf-muted)" />
-                      <Tooltip
-                        contentStyle={{
-                          background: "var(--kf-surface)",
-                          border: "1px solid var(--kf-border)",
-                          borderRadius: "8px",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="eggs"
-                        stroke="var(--kf-action)"
-                        strokeWidth={2}
-                        fillOpacity={1}
-                        fill="url(#colorEggs)"
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="milk"
-                        stroke="#F59E0B"
-                        strokeWidth={2}
-                        fillOpacity={1}
-                        fill="url(#colorMilk)"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <EmptyState
-                  icon={<Egg size={22} />}
-                  title="No production recorded"
-                  description="Log egg and milk collection to see trends here."
-                  action={
-                    <Button variant="ghost" size="sm" onClick={() => onNavigate("production")}>
-                      Add production record
-                    </Button>
-                  }
-                  compact
-                />
-              )}
+              <div className="kf-row" style={{ justifyContent: "flex-end", marginBottom: 8 }}>
+                <Badge tone={endEggs === 0 && yesterdayEggs === 0 ? "slate" : endEggs >= yesterdayEggs ? "green" : "amber"}>
+                  {eggDeltaBadge}
+                </Badge>
+              </div>
+              <TrendChart
+                data={productionTrend}
+                endDate={periodInfo.to}
+                today={getNairobiDateString(snapshotDate)}
+                traySize={EGGS_PER_TRAY}
+                loading={trendLoading}
+                onRecordProduction={() => setModalOpen(true)}
+              />
+              <div className="kf-row" style={{ justifyContent: "space-between", marginTop: 8, fontSize: 12 }}>
+                <span>7-day eggs: <strong>{formatNumber(trendEggTotal)} trays</strong></span>
+                <span>7-day milk: <strong>{formatNumber(trendMilkTotal)} L</strong></span>
+              </div>
             </Panel>
           </div>
 
@@ -776,7 +783,13 @@ export default function HomeView({
         </Panel>
       </div>
 
-      <DailyRecordModal isOpen={modalOpen} onClose={() => setModalOpen(false)} onRecordSaved={refreshSummary} />
+      <DailyRecordModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onRecordSaved={async () => {
+          await refreshSummary();
+        }}
+      />
     </main>
   );
 }

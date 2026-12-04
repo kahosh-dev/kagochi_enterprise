@@ -44,17 +44,18 @@ import {
   Badge,
 } from "../components/ui";
 import { SearchableSelect } from "../components/SearchableSelect";
-import { BarChart, LineChart, type ChartPoint } from "../components/Chart";
+import FeedTrendChart, { type FeedTrendPoint } from "../components/FeedTrendChart";
 import DatePeriodFilter from "../components/DatePeriodFilter";
 import {
   calculateComparison,
   formatDisplayDate,
   getLocalDateString,
   isRecordInDateRange,
-  addDaysToDateStr,
+  getLast7Days,
 } from "../utils/datePeriod";
 import { formatCurrency, formatNumber } from "../utils/format";
 import { usePeriod } from "../context/PeriodContext";
+import { getFeedingRecordKg, summarizeFeedingKg } from "../utils/feedMetrics";
 
 type AnimalFilter = "All" | "Poultry" | "Cattle";
 
@@ -101,6 +102,7 @@ export default function FeedingView() {
   const [customFeedType, setCustomFeedType] = useState<string>("");
   const [quantity, setQuantity] = useState<string>("");
   const [unit, setUnit] = useState<string>("kg");
+  const [kgPerUnitOverride, setKgPerUnitOverride] = useState<string>("");
   const [date, setDate] = useState<string>(todayStr);
   const [cost, setCost] = useState<string>("");
   const [selectedSupplier, setSelectedSupplier] = useState<string>("");
@@ -114,6 +116,7 @@ export default function FeedingView() {
   const [newFtName, setNewFtName] = useState<string>("");
   const [newFtCategory, setNewFtCategory] = useState<string>("");
   const [newFtUnit, setNewFtUnit] = useState<"kg" | "bags" | "bales" | "wheelbarrows" | "litres">("kg");
+  const [newFtKgPerUnit, setNewFtKgPerUnit] = useState<string>("");
   const [editingFtId, setEditingFtId] = useState<string | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -154,11 +157,15 @@ export default function FeedingView() {
   }, [records, periodInfo.previousFrom, periodInfo.previousTo]);
 
   // Unit-safe aggregations: Incompatible units are kept separate in totals!
-  const totalKg = useMemo(() => {
-    return currentPeriodRecords
-      .filter((r) => r.unit.toLowerCase() === "kg")
-      .reduce((s, r) => s + Number(r.quantity || 0), 0);
-  }, [currentPeriodRecords]);
+  const kgSummary = useMemo(
+    () => summarizeFeedingKg(currentPeriodRecords, feedTypes),
+    [currentPeriodRecords, feedTypes],
+  );
+  const totalKg = kgSummary.totalKg ?? 0;
+  const previousKgSummary = useMemo(
+    () => summarizeFeedingKg(previousPeriodRecords, feedTypes),
+    [previousPeriodRecords, feedTypes],
+  );
 
   const totalBags = useMemo(() => {
     return currentPeriodRecords
@@ -187,21 +194,21 @@ export default function FeedingView() {
   const totalPeriodCost = useMemo(() => {
     return currentPeriodRecords.reduce((s, r) => s + Number(r.cost ?? 0), 0);
   }, [currentPeriodRecords]);
+  const costPerKg = kgSummary.totalKg !== null && kgSummary.totalKg > 0
+    ? totalPeriodCost / kgSummary.totalKg
+    : null;
 
   // Previous period totals for comparison
-  const prevTotalKg = useMemo(() => {
-    return previousPeriodRecords
-      .filter((r) => r.unit.toLowerCase() === "kg")
-      .reduce((s, r) => s + Number(r.quantity || 0), 0);
-  }, [previousPeriodRecords]);
+  const prevTotalKg = previousKgSummary.totalKg ?? 0;
 
   const prevTotalCost = useMemo(() => {
     return previousPeriodRecords.reduce((s, r) => s + Number(r.cost ?? 0), 0);
   }, [previousPeriodRecords]);
 
   const kgComparison = useMemo(() => {
+    if (kgSummary.totalKg === null || previousKgSummary.totalKg === null) return null;
     return calculateComparison(totalKg, prevTotalKg);
-  }, [totalKg, prevTotalKg]);
+  }, [kgSummary.totalKg, previousKgSummary.totalKg, totalKg, prevTotalKg]);
 
   const costComparison = useMemo(() => {
     return calculateComparison(totalPeriodCost, prevTotalCost);
@@ -209,9 +216,9 @@ export default function FeedingView() {
 
   // Daily averages
   const avgKgPerDay = useMemo(() => {
-    if (periodInfo.daysCount <= 0) return 0;
+    if (kgSummary.totalKg === null || periodInfo.daysCount <= 0) return null;
     return Math.round((totalKg / periodInfo.daysCount) * 10) / 10;
-  }, [totalKg, periodInfo.daysCount]);
+  }, [kgSummary.totalKg, totalKg, periodInfo.daysCount]);
 
   // Active animals/flocks of chosen type on the record date
   const groupOptions = useMemo(() => {
@@ -299,80 +306,86 @@ export default function FeedingView() {
 
   // Breakdowns by Feed Type
   const feedTypeBreakdown = useMemo(() => {
-    const map = new Map<string, { feedType: string; totalKg: number; totalBags: number; totalBales: number; count: number }>();
+    const map = new Map<string, {
+      feedType: string;
+      totalKg: number;
+      totalBags: number;
+      totalBales: number;
+      count: number;
+      hasUnknownKg: boolean;
+    }>();
     currentPeriodRecords.forEach((r) => {
       const ft = r.feedType || "General Feed";
-      const entry = map.get(ft) || { feedType: ft, totalKg: 0, totalBags: 0, totalBales: 0, count: 0 };
+      const entry = map.get(ft) || { feedType: ft, totalKg: 0, totalBags: 0, totalBales: 0, count: 0, hasUnknownKg: false };
       const u = r.unit.toLowerCase();
-      if (u === "kg") entry.totalKg += Number(r.quantity);
+      const converted = getFeedingRecordKg(r, feedTypes);
+      if (converted.kg === null) entry.hasUnknownKg = true;
+      else entry.totalKg += converted.kg;
       if (u === "bags") entry.totalBags += Number(r.quantity);
       if (u === "bales") entry.totalBales += Number(r.quantity);
       entry.count++;
       map.set(ft, entry);
     });
     return Array.from(map.values()).sort((a, b) => b.totalKg - a.totalKg);
-  }, [currentPeriodRecords]);
+  }, [currentPeriodRecords, feedTypes]);
 
   // Breakdown by Animal Group / Batch
   const groupBreakdown = useMemo(() => {
-    const map = new Map<string, { groupName: string; animalType: string; totalKg: number; count: number }>();
+    const map = new Map<string, { groupName: string; animalType: string; totalKg: number; count: number; hasUnknownKg: boolean }>();
     currentPeriodRecords.forEach((r) => {
       const g = r.groupName || `${r.animalType} (General)`;
-      const entry = map.get(g) || { groupName: g, animalType: r.animalType, totalKg: 0, count: 0 };
-      if (r.unit.toLowerCase() === "kg") entry.totalKg += Number(r.quantity);
+      const entry = map.get(g) || { groupName: g, animalType: r.animalType, totalKg: 0, count: 0, hasUnknownKg: false };
+      const converted = getFeedingRecordKg(r, feedTypes);
+      if (converted.kg === null) entry.hasUnknownKg = true;
+      else entry.totalKg += converted.kg;
       entry.count++;
       map.set(g, entry);
     });
     return Array.from(map.values()).sort((a, b) => b.totalKg - a.totalKg);
-  }, [currentPeriodRecords]);
+  }, [currentPeriodRecords, feedTypes]);
 
-  // Trend Chart points for the selected period
-  const chartData = useMemo<ChartPoint[]>(() => {
-    if (currentPeriodRecords.length === 0) return [];
-
-    if (periodMode === "year") {
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      const year = periodInfo.from.slice(0, 4);
-      return months.map((m, idx) => {
-        const monthPrefix = `${year}-${String(idx + 1).padStart(2, "0")}`;
-        const total = currentPeriodRecords
-          .filter((r) => r.date.startsWith(monthPrefix) && r.unit.toLowerCase() === "kg")
-          .reduce((sum, r) => sum + Number(r.quantity), 0);
-        return { label: m, value: Math.round(total * 10) / 10 };
-      });
-    }
-
-    const dateMap = new Map<string, number>();
-    currentPeriodRecords.forEach((r) => {
-      if (r.unit.toLowerCase() === "kg") {
-        dateMap.set(r.date, (dateMap.get(r.date) || 0) + Number(r.quantity));
-      }
+  const feedTrendData = useMemo<FeedTrendPoint[]>(() => getLast7Days(periodInfo.to).map((date) => {
+    const dailyRecords = records.filter((record) => record.date.slice(0, 10) === date);
+    const items = dailyRecords.map((record) => {
+      const converted = getFeedingRecordKg(record, feedTypes);
+      const feedTypeConfig = feedTypes.find((feed) =>
+        feed.name.toLowerCase() === record.feedType.toLowerCase()
+          && feed.animalType.toLowerCase() === record.animalType.toLowerCase(),
+      );
+      return {
+        feedType: record.feedType,
+        category: feedTypeConfig?.category ?? "Commercial",
+        quantity: Number(record.quantity),
+        unit: record.unit,
+        kg: converted.kg,
+        cost: Number(record.cost ?? 0),
+      };
     });
+    const unknownKg = items.some((item) => item.kg === null);
+    return {
+      date,
+      concentrates: 0,
+      fodder: 0,
+      commercial: 0,
+      cost: items.reduce((sum, item) => sum + item.cost, 0),
+      kg: unknownKg ? null : items.reduce((sum, item) => sum + (item.kg ?? 0), 0),
+      items,
+    };
+  }), [records, feedTypes, periodInfo.to]);
 
-    return Array.from(dateMap.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([d, val]) => ({
-        label: d.slice(5),
-        value: Math.round(val * 10) / 10,
-      }));
-  }, [currentPeriodRecords, periodMode, periodInfo.from]);
-
-  // Last 7 days feed consumption (kg) for Today comparison context
-  const last7DaysFeedPoints = useMemo<ChartPoint[]>(() => {
-    const today = periodInfo.to;
-    const points: ChartPoint[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = addDaysToDateStr(today, -i);
-      const kg = records
-        .filter((r) => (r.date || "").slice(0, 10) === d && r.unit.toLowerCase() === "kg")
-        .reduce((sum, r) => sum + Number(r.quantity || 0), 0);
-      points.push({
-        label: i === 0 ? "Today" : d.slice(5),
-        value: Math.round(kg * 10) / 10,
-      });
-    }
-    return points;
-  }, [records, periodInfo.to]);
+  const rationCards = useMemo(() => {
+    const rationNames = ["Maize germ", "Hay", "Layers mash", "Dairy meal", "Wheat bran"];
+    return rationNames.map((name) => {
+      const matched = currentPeriodRecords.filter((record) => record.feedType.toLowerCase().includes(name.toLowerCase()));
+      const kg = summarizeFeedingKg(matched, feedTypes);
+      const quantitySummary = matched.reduce((sum, record) => sum + Number(record.quantity || 0), 0);
+      const unit = matched[0]?.unit ?? "kg";
+      return {
+        name,
+        value: matched.length === 0 ? "0 kg" : kg.totalKg === null ? `${formatNumber(quantitySummary)} ${unit}` : `${formatNumber(kg.totalKg)} kg`,
+      };
+    });
+  }, [currentPeriodRecords, feedTypes]);
 
   // Table filtered records: within period + animal filter
   const filteredRecords = useMemo(() => {
@@ -392,6 +405,7 @@ export default function FeedingView() {
     setFeedType("");
     setCustomFeedType("");
     setUnit("kg");
+    setKgPerUnitOverride("");
   }
 
   // Handle group select
@@ -420,6 +434,7 @@ export default function FeedingView() {
   // Handle feed type select
   function handleFeedTypeSelect(val: string) {
     setSelectedFeedTypeId(val);
+    setKgPerUnitOverride("");
     if (val === "__custom__") {
       setFeedType(customFeedType);
     } else {
@@ -442,6 +457,7 @@ export default function FeedingView() {
     setCustomFeedType("");
     setQuantity("");
     setUnit("kg");
+    setKgPerUnitOverride("");
     setDate(getLocalDateString());
     setCost("");
     setSelectedSupplier("");
@@ -488,6 +504,7 @@ export default function FeedingView() {
 
     setQuantity(String(record.quantity));
     setUnit(record.unit);
+    setKgPerUnitOverride(record.kgPerUnitOverride == null ? "" : String(record.kgPerUnitOverride));
     setDate(record.date);
     setCost(record.cost != null && record.cost > 0 ? String(record.cost) : "");
 
@@ -557,6 +574,10 @@ export default function FeedingView() {
       setErrorMsg("Feed cost cannot be negative.");
       return;
     }
+    if (kgPerUnitOverride.trim() && (!Number.isFinite(Number(kgPerUnitOverride)) || Number(kgPerUnitOverride) <= 0)) {
+      setErrorMsg("Kg per feed unit must be a positive number when provided.");
+      return;
+    }
 
     const resolvedGroup = selectedGroupId === "__custom__" ? customGroupName.trim() : groupName.trim();
     const resolvedSupplier = selectedSupplier === "__custom__" ? customSupplier.trim() : selectedSupplier.trim();
@@ -569,6 +590,7 @@ export default function FeedingView() {
         feedType: resolvedFeedType,
         quantity: amount,
         unit,
+        kgPerUnitOverride: kgPerUnitOverride.trim() ? Number(kgPerUnitOverride) : undefined,
         date,
         cost: cost !== "" ? parseFloat(cost) : undefined,
         supplier: resolvedSupplier || undefined,
@@ -607,22 +629,37 @@ export default function FeedingView() {
   // Feed type reference settings handlers
   async function handleToggleFeedTypeActive(ft: FeedType) {
     try {
-      await updateFeedType(ft.id, { isActive: !ft.isActive });
+      await updateFeedType(ft.id, {
+        animalType: ft.animalType,
+        category: ft.category,
+        name: ft.name,
+        defaultUnit: ft.defaultUnit,
+        kgPerUnit: ft.kgPerUnit ?? null,
+        isActive: !ft.isActive,
+      });
       await refreshData();
     } catch (err) {
-      setErrorMsg("Failed to update feed type status.");
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update feed type status.");
     }
   }
 
   async function handleSaveNewFeedType(e: React.FormEvent) {
     e.preventDefault();
     if (!newFtName.trim() || !newFtCategory.trim()) return;
+    if (newFtKgPerUnit.trim() && (!Number.isFinite(Number(newFtKgPerUnit)) || Number(newFtKgPerUnit) <= 0)) {
+      setErrorMsg("Kg per unit must be a positive number when provided.");
+      return;
+    }
     try {
       if (editingFtId) {
+        const existingFeedType = feedTypes.find((feed) => feed.id === editingFtId);
         await updateFeedType(editingFtId, {
+          animalType: existingFeedType?.animalType ?? settingsAnimalType,
           name: newFtName.trim(),
           category: newFtCategory.trim(),
           defaultUnit: newFtUnit,
+          kgPerUnit: newFtKgPerUnit.trim() ? Number(newFtKgPerUnit) : null,
+          isActive: existingFeedType?.isActive ?? true,
         });
         setSuccessMsg(`Feed type updated: ${newFtName}`);
       } else {
@@ -631,6 +668,7 @@ export default function FeedingView() {
           category: newFtCategory.trim(),
           name: newFtName.trim(),
           defaultUnit: newFtUnit,
+          kgPerUnit: newFtKgPerUnit.trim() ? Number(newFtKgPerUnit) : null,
           isActive: true,
         });
         setSuccessMsg(`Feed type added: ${newFtName}`);
@@ -638,11 +676,12 @@ export default function FeedingView() {
       setNewFtName("");
       setNewFtCategory("");
       setNewFtUnit("kg");
+      setNewFtKgPerUnit("");
       setIsAddingFeedType(false);
       setEditingFtId(null);
       await refreshData();
     } catch (err) {
-      setErrorMsg("Failed to save feed type.");
+      setErrorMsg(err instanceof Error ? err.message : "Failed to save feed type.");
     }
   }
 
@@ -651,7 +690,7 @@ export default function FeedingView() {
       await deleteFeedType(id);
       await refreshData();
     } catch (err) {
-      setErrorMsg("Failed to delete feed type.");
+      setErrorMsg(err instanceof Error ? err.message : "Failed to delete feed type.");
     }
   }
 
@@ -690,8 +729,12 @@ export default function FeedingView() {
         <div className="kf-grid kf-grid--stats">
           <StatCard
             label="Feed (kg)"
-            value={totalKg > 0 ? `${formatNumber(totalKg)} kg` : "0 kg"}
-            hint={avgKgPerDay > 0 ? `Avg ~${avgKgPerDay} kg / day` : "In kilograms"}
+            value={kgSummary.totalKg === null
+              ? "—"
+              : `${formatNumber(totalKg)} kg${kgSummary.estimated ? " (estimated)" : ""}`}
+            hint={kgSummary.totalKg === null
+              ? `${kgSummary.unknownRecords} record${kgSummary.unknownRecords === 1 ? "" : "s"} missing kg conversion`
+              : `${avgKgPerDay === null ? "—" : `Avg ${avgKgPerDay} kg / day`} across ${periodInfo.daysCount} days`}
             icon={<Wheat size={20} />}
             tone="forest"
             trend={kgComparison?.direction !== "flat" && kgComparison ? { value: kgComparison.text, direction: kgComparison.direction } : undefined}
@@ -713,7 +756,7 @@ export default function FeedingView() {
           <StatCard
             label="Feed Expenses"
             value={formatCurrency(totalPeriodCost)}
-            hint={`${currentPeriodRecords.length} feeding sessions`}
+            hint={`${currentPeriodRecords.length} feeding sessions${costPerKg === null ? "" : ` · ${formatCurrency(costPerKg)}/kg`}`}
             icon={<TrendingUp size={20} />}
             tone="forest"
             trend={costComparison?.direction !== "flat" && costComparison ? { value: costComparison.text, direction: costComparison.direction } : undefined}
@@ -736,91 +779,24 @@ export default function FeedingView() {
           </div>
         )}
 
-        {/* Consumption Trend Chart */}
         <Panel
-          title={`Feed Usage Trend (${periodInfo.label})`}
-          subtitle={`Ration breakdown and consumption trend for ${periodInfo.label}.`}
+          title="Feed Usage Trend"
+          subtitle={`Seven calendar days ending ${formatDisplayDate(periodInfo.to, false)}; independent of the selected period length.`}
         >
-          {periodInfo.daysCount === 1 ? (
-            currentPeriodRecords.length === 0 ? (
-              <div>
-                <EmptyState
-                  title={`No feeding recorded yet for ${periodInfo.label}`}
-                  description="No feed, silage, or supplements have been logged for today. Use the form below to enter today's feeding records."
-                />
-                <div style={{ marginTop: "16px", borderTop: "1px solid var(--kf-border, #e2e8f0)", paddingTop: "14px" }}>
-                  <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--kf-text, #1e293b)", marginBottom: "8px" }}>
-                    Recent 7-Day Feed Usage Trend (kg)
-                  </div>
-                  <LineChart
-                    data={last7DaysFeedPoints}
-                    height={180}
-                    valueSuffix=" kg"
-                  />
-                </div>
+          <div className="kf-feed-ration-cards">
+            {rationCards.map((item) => (
+              <div className="kf-feed-ration-card" key={item.name}>
+                <span>{item.name}</span>
+                <strong>{item.value}</strong>
               </div>
-            ) : (
-              <div>
-                <div style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                  gap: "12px",
-                  marginBottom: "16px",
-                }}>
-                  {feedTypeBreakdown.map((item) => (
-                    <div
-                      key={item.feedType}
-                      style={{
-                        padding: "12px 14px",
-                        borderRadius: "10px",
-                        background: "var(--kf-surface-alt, #f8fafc)",
-                        border: "1px solid var(--kf-border, #e2e8f0)",
-                      }}
-                    >
-                      <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--kf-text, #1e293b)" }}>
-                        {item.feedType}
-                      </div>
-                      <div style={{ fontSize: "18px", fontWeight: 700, color: "var(--kf-primary, #15803d)", marginTop: "4px" }}>
-                        {item.totalKg > 0 ? `${item.totalKg} kg` : item.totalBags > 0 ? `${item.totalBags} bags` : `${item.totalBales} bales`}
-                      </div>
-                      <div style={{ fontSize: "11px", color: "var(--kf-text-muted)", marginTop: "2px" }}>
-                        {item.count} feeding event{item.count > 1 ? "s" : ""}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div style={{ borderTop: "1px solid var(--kf-border, #e2e8f0)", paddingTop: "14px" }}>
-                  <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--kf-text, #1e293b)", marginBottom: "8px" }}>
-                    Recent 7-Day Feed Usage Trend (kg)
-                  </div>
-                  <LineChart
-                    data={last7DaysFeedPoints}
-                    height={180}
-                    valueSuffix=" kg"
-                  />
-                </div>
-              </div>
-            )
-          ) : chartData.length > 0 ? (
-            <div>
-              <BarChart data={chartData} height={200} />
-              <div style={{ marginTop: "12px", fontSize: "12px", color: "var(--kf-text-muted)" }}>
-                <span>
-                  Note: Chart displays consumption recorded in kg. Other units in this period:{" "}
-                  <strong>{totalBags} bags</strong>
-                  {totalBales > 0 ? `, ${totalBales} bales` : ""}
-                  {totalWheelbarrows > 0 ? `, ${totalWheelbarrows} wheelbarrows` : ""}
-                  {totalLitres > 0 ? `, ${totalLitres} litres` : ""}.
-                </span>
-              </div>
-            </div>
-          ) : (
-            <EmptyState
-              title={`No feeding recorded for ${periodInfo.label}`}
-              description="No feed consumption logged for this reporting period."
-            />
-          )}
+            ))}
+          </div>
+          <FeedTrendChart
+            data={feedTrendData}
+            loading={loading}
+            today={todayStr}
+            onAddRecord={() => document.getElementById("feeding-record-form")?.scrollIntoView({ behavior: "smooth" })}
+          />
         </Panel>
 
         {/* Feedback messages */}
@@ -832,7 +808,7 @@ export default function FeedingView() {
           title={editingId ? "Edit Feeding Record" : "Add Feeding Record"}
           subtitle="Record daily feed, roughage, or supplements with active herd/flock and reference feeds."
         >
-          <form onSubmit={handleSubmit} className="kf-form">
+          <form id="feeding-record-form" onSubmit={handleSubmit} className="kf-form">
             <div className="kf-form-grid">
               {/* 1. Animal Type */}
               <Field label="Animal Type" htmlFor="feeding-animal-type" required hint="Changing animal type resets group and feed type">
@@ -911,7 +887,10 @@ export default function FeedingView() {
                 <select
                   id="feeding-unit"
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
+                  onChange={(e) => {
+                    setUnit(e.target.value);
+                    setKgPerUnitOverride("");
+                  }}
                   className="kf-input"
                   required
                 >
@@ -922,6 +901,24 @@ export default function FeedingView() {
                   ))}
                 </select>
               </Field>
+
+              {unit !== "kg" && unit !== "g" && (
+                <Field
+                  label={`Kg per ${unit.replace(/s$/, "")} (optional)`}
+                  htmlFor="feeding-kg-per-unit"
+                  hint="Overrides the feed type conversion for this record; leave empty to use its default."
+                >
+                  <input
+                    id="feeding-kg-per-unit"
+                    type="number"
+                    className="kf-input"
+                    min="0.01"
+                    step="0.01"
+                    value={kgPerUnitOverride}
+                    onChange={(event) => setKgPerUnitOverride(event.target.value)}
+                  />
+                </Field>
+              )}
 
               {/* 6. Date (Must be active date) */}
               <Field label="Date" htmlFor="feeding-date" required hint="Must be a date when the selected animal/flock was active">
@@ -1011,9 +1008,9 @@ export default function FeedingView() {
                   }}>
                     <span style={{ fontWeight: 500, fontSize: "13px" }}>{item.feedType}</span>
                     <span style={{ fontWeight: 600, fontSize: "13px", color: "var(--kf-primary)" }}>
-                      {item.totalKg > 0 ? `${formatNumber(item.totalKg)} kg` : ""}
-                      {item.totalBags > 0 ? ` ${item.totalBags} bags` : ""}
-                      {item.totalBales > 0 ? ` ${item.totalBales} bales` : ""}
+                      {item.hasUnknownKg ? "kg conversion needed" : `${formatNumber(item.totalKg)} kg`}
+                      {item.totalBags > 0 ? ` · ${item.totalBags} bags` : ""}
+                      {item.totalBales > 0 ? ` · ${item.totalBales} bales` : ""}
                     </span>
                   </div>
                 ))}
@@ -1038,7 +1035,7 @@ export default function FeedingView() {
                       </span>
                     </div>
                     <span style={{ fontWeight: 600, fontSize: "13px", color: "var(--kf-primary)" }}>
-                      {item.totalKg > 0 ? `${formatNumber(item.totalKg)} kg` : `${item.count} records`}
+                      {item.hasUnknownKg ? "kg conversion needed" : `${formatNumber(item.totalKg)} kg`}
                     </span>
                   </div>
                 ))}
@@ -1209,6 +1206,7 @@ export default function FeedingView() {
                   setNewFtName("");
                   setNewFtCategory(settingsAnimalType === "poultry" ? "Complete feeds" : "Concentrates");
                   setNewFtUnit("kg");
+                  setNewFtKgPerUnit("");
                 }}
               >
                 Add Custom Feed Type
@@ -1255,7 +1253,7 @@ export default function FeedingView() {
                     <select
                       className="kf-input"
                       value={newFtUnit}
-                      onChange={(e) => setNewFtUnit(e.target.value as any)}
+                      onChange={(e) => setNewFtUnit(e.target.value as FeedType["defaultUnit"])}
                       required
                     >
                       {FEED_UNIT_OPTIONS.map((u) => (
@@ -1264,6 +1262,19 @@ export default function FeedingView() {
                         </option>
                       ))}
                     </select>
+                  </Field>
+                  <Field
+                    label="Kg per feed unit"
+                    hint="Optional package conversion used for bags, bales, and cost-per-kg."
+                  >
+                    <input
+                      type="number"
+                      className="kf-input"
+                      min="0.01"
+                      step="0.01"
+                      value={newFtKgPerUnit}
+                      onChange={(e) => setNewFtKgPerUnit(e.target.value)}
+                    />
                   </Field>
                 </div>
                 <div className="kf-form-actions" style={{ marginTop: "12px" }}>
@@ -1293,6 +1304,7 @@ export default function FeedingView() {
                   <th>Feed Name</th>
                   <th>Category</th>
                   <th>Default Unit</th>
+                  <th>Kg per Unit</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -1309,6 +1321,7 @@ export default function FeedingView() {
                         <Badge tone="slate">{ft.category}</Badge>
                       </td>
                       <td>{ft.defaultUnit}</td>
+                      <td>{ft.kgPerUnit == null ? "—" : formatNumber(ft.kgPerUnit)}</td>
                       <td>
                         <Badge tone={ft.isActive ? "green" : "slate"}>
                           {ft.isActive ? "Active" : "Hidden"}
@@ -1334,6 +1347,7 @@ export default function FeedingView() {
                               setNewFtName(ft.name);
                               setNewFtCategory(ft.category);
                               setNewFtUnit(ft.defaultUnit);
+                              setNewFtKgPerUnit(ft.kgPerUnit == null ? "" : String(ft.kgPerUnit));
                             }}
                           />
                           <IconButton

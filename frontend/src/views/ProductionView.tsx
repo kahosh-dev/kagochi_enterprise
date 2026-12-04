@@ -45,9 +45,10 @@ import {
   formatDisplayDate,
   getLocalDateString,
   isRecordInDateRange,
-  addDaysToDateStr,
+  getLast7Days,
 } from "../utils/datePeriod";
 import { usePeriod } from "../context/PeriodContext";
+import { EGGS_PER_TRAY } from "../utils/production";
 
 const VIEW_TABS = [
   { value: "all", label: "Overview & Totals" },
@@ -56,7 +57,7 @@ const VIEW_TABS = [
   { value: "records", label: "All Saved Records" },
 ];
 
-const DEFAULT_TRAY_SIZE = 30;
+const DEFAULT_TRAY_SIZE = EGGS_PER_TRAY;
 
 function comparisonBadge(current: number, previous: number, isSingleDay: boolean) {
   if (previous === 0) return { value: "No earlier data", direction: "flat" as const };
@@ -495,11 +496,12 @@ export default function ProductionView() {
 
   // The trend is independent of the selected period's length, but ends on its end date.
   const productionTrend = useMemo<ProductionTrendDay[]>(() => {
-    const days = new Map<string, ProductionTrendDay>();
-    for (let i = 6; i >= 0; i--) {
-      const date = addDaysToDateStr(period.to, -i);
-      days.set(date, { date, eggTrays: 0, eggPieces: 0, milkLitres: 0 });
-    }
+    const days = new Map<string, ProductionTrendDay>(
+      getLast7Days(period.to).map((date): [string, ProductionTrendDay] => [
+        date,
+        { date, eggTrays: 0, eggPieces: 0, milkLitres: 0 },
+      ]),
+    );
     for (const record of records) {
       const day = days.get((record.date || "").slice(0, 10));
       if (!day) continue;

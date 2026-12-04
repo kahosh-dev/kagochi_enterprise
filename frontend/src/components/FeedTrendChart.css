@@ -1,0 +1,119 @@
+.kf-feed-trend {
+  min-width: 0;
+}
+
+.kf-feed-ration-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: var(--kf-bottom-nav-gap);
+  margin-bottom: var(--kf-page-pad-x);
+}
+
+.kf-feed-ration-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--kf-bottom-nav-gap);
+  border: 1px solid var(--kf-border);
+  border-radius: var(--kf-radius);
+  background: var(--kf-surface);
+}
+
+.kf-feed-ration-card span {
+  color: var(--kf-muted);
+  font-size: 12px;
+}
+
+.kf-feed-ration-card strong {
+  color: var(--kf-green-600);
+  font-size: 14px;
+}
+
+.kf-feed-trend-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--kf-bottom-nav-gap);
+  margin-bottom: var(--kf-bottom-nav-gap);
+}
+
+.kf-feed-trend-toolbar > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.kf-feed-trend-toolbar > div:first-child span,
+.kf-feed-trend-note {
+  color: var(--kf-muted);
+  font-size: 12px;
+}
+
+.kf-feed-trend-desktop-chart {
+  width: 100%;
+  height: 220px;
+  min-width: 0;
+}
+
+.kf-feed-trend-mobile-charts {
+  display: none;
+}
+
+.kf-feed-trend-mobile-series > strong {
+  display: block;
+  color: var(--kf-muted);
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.kf-feed-trend-tooltip {
+  display: grid;
+  max-width: min(320px, calc(100vw - 32px));
+  gap: 4px;
+  padding: var(--kf-bottom-nav-gap);
+  border: 1px solid var(--kf-border);
+  border-radius: var(--kf-radius);
+  background: var(--kf-surface);
+  box-shadow: var(--kf-shadow-sm);
+  color: var(--kf-text);
+  font-size: 12px;
+}
+
+.kf-feed-trend-note {
+  margin: var(--kf-bottom-nav-gap) 0 0;
+}
+
+.kf-feed-trend-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--kf-bottom-nav-gap);
+  padding: var(--kf-bottom-nav-gap);
+  color: var(--kf-muted);
+  font-size: 13px;
+}
+
+.kf-feed-trend-skeleton {
+  height: 220px;
+  border-radius: var(--kf-radius);
+  background: linear-gradient(90deg, var(--kf-chart-track), var(--kf-surface), var(--kf-chart-track));
+  background-size: 200% 100%;
+  animation: kf-trend-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (max-width: 639px) {
+  .kf-feed-trend-skeleton {
+    height: 180px;
+  }
+
+  .kf-feed-trend-desktop-chart {
+    display: none;
+  }
+
+  .kf-feed-trend-mobile-charts {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+}

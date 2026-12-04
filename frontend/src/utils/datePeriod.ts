@@ -106,6 +106,13 @@ export function addDaysToDateStr(dateStr: string, days: number): string {
 }
 
 /**
+ * Returns seven consecutive farm-local calendar dates ending on endDate.
+ */
+export function getLast7Days(endDate: string): string[] {
+  return Array.from({ length: 7 }, (_, index) => addDaysToDateStr(endDate, index - 6));
+}
+
+/**
  * Calculates start of week (Monday) and end of week (Sunday) for a given date.
  */
 export function getWeekBounds(date: Date): { start: Date; end: Date } {
@@ -350,12 +357,12 @@ export function calculateComparison(currentTotal: number, previousTotal: number)
   text: string;
 } {
   const diff = currentTotal - previousTotal;
-  if (previousTotal <= 0) {
+  if (previousTotal === 0) {
     return {
       diff,
       percentChange: null,
       direction: diff > 0 ? "up" : diff < 0 ? "down" : "flat",
-      text: "No previous period data",
+      text: "No earlier data",
     };
   }
   const pct = Math.round(((currentTotal - previousTotal) / previousTotal) * 1000) / 10;

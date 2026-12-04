@@ -95,6 +95,7 @@ export interface FeedingRecord {
   feedType: string;
   quantity: number;
   unit: string;
+  kgPerUnitOverride?: number | null;
   date: string;
   cost?: number;
   supplier?: string;
@@ -165,6 +166,7 @@ export interface FeedType {
   category: string;
   name: string;
   defaultUnit: "kg" | "bags" | "bales" | "wheelbarrows" | "litres";
+  kgPerUnit?: number | null;
   isActive: boolean;
 }
 

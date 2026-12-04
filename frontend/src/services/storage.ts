@@ -477,6 +477,7 @@ function mapFeeding(row: any): FeedingRecord {
     feedType: row.feed_type,
     quantity: Number(row.quantity),
     unit: row.unit,
+    kgPerUnitOverride: row.kg_per_unit_override == null ? null : Number(row.kg_per_unit_override),
     date: row.date,
     cost: Number(row.cost || 0),
     supplier: row.supplier || "",
@@ -501,6 +502,7 @@ export async function addFeeding(
       feedType: feeding.feedType,
       quantity: feeding.quantity,
       unit: feeding.unit,
+      kgPerUnitOverride: feeding.kgPerUnitOverride ?? null,
       date: feeding.date,
       cost: feeding.cost || 0,
       supplier: feeding.supplier || "",
@@ -525,6 +527,7 @@ export async function updateFeeding(
       feedType: feeding.feedType,
       quantity: feeding.quantity,
       unit: feeding.unit,
+      kgPerUnitOverride: feeding.kgPerUnitOverride ?? null,
       date: feeding.date,
       cost: feeding.cost || 0,
       supplier: feeding.supplier || "",
@@ -843,6 +846,7 @@ function mapFeedType(row: any): FeedType {
     category: row.category || "General",
     name: row.name,
     defaultUnit: row.default_unit || "kg",
+    kgPerUnit: row.kg_per_unit == null ? null : Number(row.kg_per_unit),
     isActive: row.is_active === 1 || row.is_active === true || row.is_active === undefined,
   };
 }
@@ -862,6 +866,7 @@ export async function addFeedType(
       category: ft.category,
       name: ft.name,
       defaultUnit: ft.defaultUnit,
+      kgPerUnit: ft.kgPerUnit ?? null,
       isActive: ft.isActive ? 1 : 0,
     }),
   });
@@ -882,6 +887,7 @@ export async function updateFeedType(
       category: ft.category,
       name: ft.name,
       defaultUnit: ft.defaultUnit,
+      ...(ft.kgPerUnit !== undefined ? { kgPerUnit: ft.kgPerUnit } : {}),
       isActive: ft.isActive !== false ? 1 : 0,
     }),
   });

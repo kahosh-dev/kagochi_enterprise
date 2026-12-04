@@ -189,6 +189,18 @@
   line-height: 14px;
 }
 
+.kf-home-production-trend .kf-production-trend-desktop svg {
+  height: 200px;
+}
+
+.kf-home-production-trend .kf-production-trend-skeleton {
+  height: 200px;
+}
+
+.kf-home-production-trend .kf-production-trend-mobile svg {
+  height: 70px;
+}
+
 .kf-production-trend-empty {
   display: flex;
   align-items: center;
@@ -297,5 +309,9 @@
 
   .kf-production-trend-skeleton {
     height: 180px;
+  }
+
+  .kf-home-production-trend .kf-production-trend-skeleton {
+    height: 170px;
   }
 }
