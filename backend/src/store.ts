@@ -49,7 +49,7 @@ export const resourceTables = {
   },
   feeding: {
     table: "feeding",
-    columns: ["animal_type", "feed_type", "quantity", "unit", "date", "cost", "supplier", "notes", "group_name"],
+    columns: ["animal_type", "feed_type", "quantity", "unit", "date", "cost", "supplier", "notes", "group_name", "kg_per_unit_override"],
     dateColumn: "date",
   },
   expenses: {
@@ -79,14 +79,14 @@ export const resourceTables = {
   },
   feed_types: {
     table: "feed_types",
-    columns: ["animal_type", "category", "name", "default_unit", "is_active"],
+    columns: ["animal_type", "category", "name", "default_unit", "kg_per_unit", "is_active"],
     dateColumn: "name",
   },
 } as const;
 
 export type ResourceName = keyof typeof resourceTables;
-export type RecordValues = Record<string, string | number>;
-export type RecordRow = { id: string } & Record<string, string | number>;
+export type RecordValues = Record<string, string | number | null>;
+export type RecordRow = { id: string } & Record<string, string | number | null>;
 export type StoreResult = { changes: number };
 
 export interface AdminUserRow {

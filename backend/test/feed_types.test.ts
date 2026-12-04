@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_FEED_TYPES } from "../src/feedTypeDefaults.js";
-import { feedTypeSchema, FEED_UNITS } from "../src/schemas.js";
+import { feedTypeSchema, feedingSchema, FEED_UNITS } from "../src/schemas.js";
 
 describe("Feed Types Reference Table & Seeds Verification", () => {
   it("includes all required seed values for poultry and cattle feeds", () => {
@@ -64,6 +64,9 @@ describe("Feed Types Reference Table & Seeds Verification", () => {
 
     const dairyMeal = cattleFeeds.find((f) => f.name === "Dairy meal");
     assert.equal(dairyMeal?.default_unit, "kg");
+    assert.equal(poultryFeeds.find((f) => f.name === "Layers mash")?.kg_per_unit, 70);
+    assert.equal(cattleFeeds.find((f) => f.name === "Wheat bran")?.kg_per_unit, 50);
+    assert.equal(hay?.kg_per_unit, 20);
   });
 
   it("verifies FEED_UNITS contains kg, bags, bales, wheelbarrows, litres", () => {
@@ -83,6 +86,13 @@ describe("Feed Types Reference Table & Seeds Verification", () => {
       isActive: 1,
     });
     assert.ok(valid.success);
+    assert.equal(feedTypeSchema.safeParse({
+      animalType: "cattle",
+      category: "Fodder",
+      name: "Custom hay",
+      defaultUnit: "bales",
+      kgPerUnit: 18,
+    }).success, true);
 
     const invalid = feedTypeSchema.safeParse({
       animalType: "goats", // invalid animalType
@@ -90,5 +100,17 @@ describe("Feed Types Reference Table & Seeds Verification", () => {
       name: "",
     });
     assert.equal(invalid.success, false);
+  });
+
+  it("accepts optional per-record kg overrides without requiring them", () => {
+    const record = {
+      animalType: "Cattle",
+      feedType: "Hay",
+      quantity: 2,
+      unit: "bales",
+      date: "2026-01-10",
+    };
+    assert.equal(feedingSchema.safeParse(record).success, true);
+    assert.equal(feedingSchema.safeParse({ ...record, kgPerUnitOverride: 18 }).success, true);
   });
 });

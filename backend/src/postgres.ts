@@ -156,6 +156,7 @@ export const schemaStatements = [
     unit TEXT NOT NULL,
     date TEXT NOT NULL,
     cost REAL NOT NULL DEFAULT 0,
+    kg_per_unit_override REAL,
     supplier TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     group_name TEXT NOT NULL DEFAULT ''
@@ -165,6 +166,7 @@ export const schemaStatements = [
   `ALTER TABLE feeding ADD COLUMN IF NOT EXISTS supplier TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE feeding ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE feeding ADD COLUMN IF NOT EXISTS group_name TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE feeding ADD COLUMN IF NOT EXISTS kg_per_unit_override REAL`,
   `ALTER TABLE feeding ADD COLUMN IF NOT EXISTS needs_review INTEGER DEFAULT 0`,
   `CREATE INDEX IF NOT EXISTS idx_feeding_needs_review ON feeding(needs_review) WHERE needs_review = 1`,
 
@@ -288,10 +290,12 @@ export const schemaStatements = [
     category TEXT NOT NULL,
     name TEXT NOT NULL,
     default_unit TEXT NOT NULL DEFAULT 'kg',
+    kg_per_unit REAL,
     is_active INTEGER NOT NULL DEFAULT 1
   )`,
 
   `ALTER TABLE feed_types ADD COLUMN IF NOT EXISTS default_unit TEXT NOT NULL DEFAULT 'kg'`,
+  `ALTER TABLE feed_types ADD COLUMN IF NOT EXISTS kg_per_unit REAL`,
   `ALTER TABLE feed_types ADD COLUMN IF NOT EXISTS is_active INTEGER NOT NULL DEFAULT 1`,
 
   // Meat Production table (broilers and dual-purpose birds)

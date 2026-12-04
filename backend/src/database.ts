@@ -159,6 +159,7 @@ function initSqlite(database: Database.Database): void {
       unit TEXT NOT NULL,
       date TEXT NOT NULL,
       cost REAL NOT NULL DEFAULT 0,
+      kg_per_unit_override REAL,
       supplier TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       group_name TEXT NOT NULL DEFAULT '',
@@ -264,6 +265,7 @@ function initSqlite(database: Database.Database): void {
       category TEXT NOT NULL,
       name TEXT NOT NULL,
       default_unit TEXT NOT NULL DEFAULT 'kg',
+      kg_per_unit REAL,
       is_active INTEGER NOT NULL DEFAULT 1,
       FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
     );
@@ -388,7 +390,9 @@ function initSqlite(database: Database.Database): void {
 
   // Feed types reference table migrations
   ensureColumn("feed_types", "default_unit", "TEXT NOT NULL DEFAULT 'kg'");
+  ensureColumn("feed_types", "kg_per_unit", "REAL");
   ensureColumn("feed_types", "is_active", "INTEGER NOT NULL DEFAULT 1");
+  ensureColumn("feeding", "kg_per_unit_override", "REAL");
 
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_poultry_owner ON poultry_batches(owner_id, date_added);
@@ -430,12 +434,16 @@ export function seedDefaultFeedTypesForOwnerDb(dbInstance: Database.Database, ow
     const existing = dbInstance.prepare("SELECT COUNT(*) as c FROM feed_types WHERE owner_id = ?").get(ownerId) as { c: number } | undefined;
     if (!existing || existing.c === 0) {
       const insert = dbInstance.prepare(
-        "INSERT INTO feed_types (id, owner_id, animal_type, category, name, default_unit, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)"
+        "INSERT INTO feed_types (id, owner_id, animal_type, category, name, default_unit, kg_per_unit, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)"
       );
       for (const ft of DEFAULT_FEED_TYPES) {
-        insert.run(crypto.randomUUID(), ownerId, ft.animal_type, ft.category, ft.name, ft.default_unit);
+        insert.run(crypto.randomUUID(), ownerId, ft.animal_type, ft.category, ft.name, ft.default_unit, ft.kg_per_unit ?? null);
       }
     }
+    const update = dbInstance.prepare(
+      "UPDATE feed_types SET kg_per_unit = ? WHERE owner_id = ? AND animal_type = ? AND name = ? AND kg_per_unit IS NULL"
+    );
+    for (const ft of DEFAULT_FEED_TYPES) if (ft.kg_per_unit) update.run(ft.kg_per_unit, ownerId, ft.animal_type, ft.name);
   } catch {
     // ignore
   }
@@ -604,6 +612,7 @@ export function listRecordsForPeriod(
 function orderedValues(resource: ResourceName, values: RecordValues) {
   return resourceTables[resource].columns.map((column) => {
     const value = values[column];
+    if ((column === "kg_per_unit" || column === "kg_per_unit_override") && (value === undefined || value === null)) return null;
     if (value !== undefined && value !== null) return value;
     if (column === "stage") return "adult";
     if (column === "category") return "cow";

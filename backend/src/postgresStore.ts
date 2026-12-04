@@ -152,10 +152,11 @@ function pgHarvestInitialCount(
 export function orderedValues(
   resource: ResourceName,
   values: RecordValues,
-): (string | number)[] {
+): (string | number | null)[] {
   return resourceTables[resource].columns.map((column) => {
     const value = values[column];
 
+    if ((column === "kg_per_unit" || column === "kg_per_unit_override") && (value === undefined || value === null)) return null;
     if (value !== undefined && value !== null) {
       return value;
     }
@@ -166,6 +167,7 @@ export function orderedValues(
     if (column === "status") return resource === "livestock" ? "active" : "upcoming";
     if (column === "destination") return "produced";
     if (column === "default_unit") return "kg";
+    if (column === "kg_per_unit" || column === "kg_per_unit_override") return null;
     if (column === "calf_ids") return "[]";
     if (column === "event_id" || column === "idempotency_key") return "";
     if (column === "is_active") return 1;
@@ -366,9 +368,17 @@ export const postgresStore: FarmStore = {
         if (parseInt(countCheck.rows[0]?.count || "0") === 0) {
           for (const ft of DEFAULT_FEED_TYPES) {
             await getPool().query(
-              `INSERT INTO feed_types (id, owner_id, animal_type, category, name, default_unit, is_active)
-               VALUES ($1, $2, $3, $4, $5, $6, 1)`,
-              [crypto.randomUUID(), ownerId, ft.animal_type, ft.category, ft.name, ft.default_unit]
+              `INSERT INTO feed_types (id, owner_id, animal_type, category, name, default_unit, kg_per_unit, is_active)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, 1)`,
+              [crypto.randomUUID(), ownerId, ft.animal_type, ft.category, ft.name, ft.default_unit, ft.kg_per_unit ?? null]
+            );
+          }
+        }
+        for (const ft of DEFAULT_FEED_TYPES) {
+          if (ft.kg_per_unit) {
+            await getPool().query(
+              "UPDATE feed_types SET kg_per_unit = $1 WHERE owner_id = $2 AND animal_type = $3 AND name = $4 AND kg_per_unit IS NULL",
+              [ft.kg_per_unit, ownerId, ft.animal_type, ft.name],
             );
           }
         }

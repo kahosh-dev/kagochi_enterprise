@@ -120,6 +120,7 @@ export const feedingSchema = z.object({
   feedType: text(100),
   quantity: z.number().positive("Quantity must be greater than zero.").max(10_000_000),
   unit: z.enum(FEED_UNITS, "Unit must be kg, g, litres or bags."),
+  kgPerUnitOverride: z.number().positive().max(100_000).nullable().optional(),
   date: isoDate,
   cost: z.number().min(0).max(100_000_000).default(0),
   supplier: z.string().trim().max(100).default(""),
@@ -183,6 +184,7 @@ export const feedTypeSchema = z.object({
   category: text(100),
   name: text(150),
   defaultUnit: z.enum(FEED_UNITS).default("kg"),
+  kgPerUnit: z.number().positive().max(100_000).nullable().optional(),
   isActive: z.union([z.boolean(), z.number()]).optional().default(1),
 });
 
@@ -360,6 +362,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
       supplier: d.supplier ?? "",
       notes: d.notes ?? "",
       group_name: d.groupName ?? "",
+      kg_per_unit_override: d.kgPerUnitOverride ?? null,
     }),
   },
   expenses: {
@@ -436,6 +439,7 @@ export const resourceDefinitions: Record<ResourceName, ResourceDefinition> = {
       category: d.category,
       name: d.name,
       default_unit: d.defaultUnit ?? "kg",
+      kg_per_unit: d.kgPerUnit ?? null,
       is_active: d.isActive === false || d.isActive === 0 ? 0 : 1,
     }),
   },
