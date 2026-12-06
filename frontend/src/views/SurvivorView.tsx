@@ -345,7 +345,7 @@ function SurvivorView() {
         {summary && summary.targets.length > 0 && (
           <Panel title="Population Summary">
             <div className="kf-table-wrap">
-              <table className="kf-table">
+              <table className="kf-table kf-table--cards">
                 <thead>
                   <tr>
                     <th>Batch / Animal</th>
@@ -365,15 +365,15 @@ function SurvivorView() {
                     .filter((t) => !filterTargetId || t.targetId === filterTargetId)
                     .map((t) => (
                       <tr key={t.targetId}>
-                        <td>{t.targetName}</td>
-                        <td style={{ textTransform: "capitalize" }}>{t.species}</td>
-                        <td>{t.initialCount.toLocaleString()}</td>
-                        <td>{(t.additions + t.transfersIn) > 0 ? `+${(t.additions + t.transfersIn).toLocaleString()}` : "—"}</td>
-                        <td>{t.deaths > 0 ? t.deaths.toLocaleString() : "—"}</td>
-                        <td>{t.sales > 0 ? t.sales.toLocaleString() : "—"}</td>
-                        <td>{t.transfersOut > 0 ? `−${t.transfersOut.toLocaleString()}` : "—"}</td>
-                        <td><strong>{t.survivors.toLocaleString()}</strong></td>
-                        <td>
+                        <td data-label="Batch / animal">{t.targetName}</td>
+                        <td data-label="Species" style={{ textTransform: "capitalize" }}>{t.species}</td>
+                        <td data-label="Start">{t.initialCount.toLocaleString()}</td>
+                        <td data-label="Added">{(t.additions + t.transfersIn) > 0 ? `+${(t.additions + t.transfersIn).toLocaleString()}` : "—"}</td>
+                        <td data-label="Died">{t.deaths > 0 ? t.deaths.toLocaleString() : "—"}</td>
+                        <td data-label="Sold">{t.sales > 0 ? t.sales.toLocaleString() : "—"}</td>
+                        <td data-label="Transferred">{t.transfersOut > 0 ? `−${t.transfersOut.toLocaleString()}` : "—"}</td>
+                        <td data-label="Survivors"><strong>{t.survivors.toLocaleString()}</strong></td>
+                        <td data-label="Survivor rate">
                           {t.survivorRatePercent !== null
                             ? `${t.survivorRatePercent.toFixed(1)}%`
                             : <span style={{ color: "var(--kf-muted-2)" }}>—</span>
@@ -394,7 +394,7 @@ function SurvivorView() {
             <p className="kf-muted" style={{ textAlign: "center", padding: "2rem 0" }}>No events recorded yet. Use the "Record Event" button to add one.</p>
           ) : (
             <div className="kf-table-wrap">
-              <table className="kf-table">
+              <table className="kf-table kf-table--cards">
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -409,15 +409,15 @@ function SurvivorView() {
                 <tbody>
                   {filteredEvents.map((ev) => (
                     <tr key={ev.id}>
-                      <td>{ev.date}</td>
-                      <td>{ev.targetName}</td>
-                      <td>{EVENT_LABELS[ev.eventType] ?? ev.eventType}</td>
-                      <td style={{ textAlign: "right" }}>
+                      <td data-label="Date">{ev.date}</td>
+                      <td data-label="Target">{ev.targetName}</td>
+                      <td data-label="Event">{EVENT_LABELS[ev.eventType] ?? ev.eventType}</td>
+                      <td data-label="Count" style={{ textAlign: "right" }}>
                         {["addition", "transfer_in"].includes(ev.eventType) ? `+${ev.count}` : `−${ev.count}`}
                       </td>
-                      <td>{ev.reason || <span style={{ color: "var(--kf-muted-2)" }}>—</span>}</td>
-                      <td style={{ textAlign: "right" }}>{runningSurvivorAfter(ev).toLocaleString()}</td>
-                      <td>
+                      <td data-label="Reason">{ev.reason || <span style={{ color: "var(--kf-muted-2)" }}>—</span>}</td>
+                      <td data-label="Survivors after" style={{ textAlign: "right" }}>{runningSurvivorAfter(ev).toLocaleString()}</td>
+                      <td data-label="Actions">
                         <IconButton
                           label="Delete event"
                           icon={<Trash2 size={15} strokeWidth={1.5} />}
