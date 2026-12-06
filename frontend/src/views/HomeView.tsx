@@ -80,7 +80,7 @@ function compareTrend(
     };
   }
   const change = Math.round(((current - previous) / previous) * 100);
-  const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const direction: "up" | "down" | "flat" = change > 0 ? "up" : change < 0 ? "down" : "flat";
   return {
     value: `${Math.abs(change)}% vs ${label}`,
     direction,
@@ -90,7 +90,7 @@ function compareTrend(
 
 function comparePeriodChange(changePercent: number | null | undefined, positiveIsGood = true) {
   if (changePercent == null) return undefined;
-  const direction = changePercent > 0 ? "up" : changePercent < 0 ? "down" : "flat";
+  const direction: "up" | "down" | "flat" = changePercent > 0 ? "up" : changePercent < 0 ? "down" : "flat";
   return {
     value: `${Math.abs(Math.round(changePercent))}% vs previous period`,
     direction,
