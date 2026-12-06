@@ -884,7 +884,7 @@ export default function AnimalProductionModal({
           />
         ) : (
           <div className="kf-table-wrap">
-            <table className="kf-table">
+            <table className="kf-table kf-table--cards">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -905,26 +905,26 @@ export default function AnimalProductionModal({
 
                   return (
                     <tr key={r.id}>
-                      <td>
+                      <td data-label="Date">
                         <strong>{formatDisplayDate(r.date)}</strong>
                       </td>
-                      <td>
+                      <td data-label="Quantity">
                         <strong style={{ color: "var(--kf-forest)" }}>
                           {qty.toLocaleString()} {r.unit}
                         </strong>
                       </td>
-                      <td>{equiv}</td>
-                      <td>
+                      <td data-label="Equivalent">{equiv}</td>
+                      <td data-label="Destination">
                         <Badge tone={r.destination === "sold" ? "green" : "slate"}>
                           {r.destination || "produced"}
                         </Badge>
                       </td>
-                      <td>
+                      <td data-label="Notes">
                         <span style={{ fontSize: "12px", color: "var(--kf-text-muted)" }}>
                           {r.notes || "—"}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Actions">
                         <div className="kf-actions-cell">
                           <IconButton
                             label="Edit"
