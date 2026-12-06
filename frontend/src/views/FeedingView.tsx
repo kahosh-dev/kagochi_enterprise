@@ -1075,7 +1075,7 @@ export default function FeedingView() {
             />
           ) : (
             <div className="kf-table-wrap">
-              <table className="kf-table">
+              <table className="kf-table kf-table--cards">
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -1092,25 +1092,25 @@ export default function FeedingView() {
                 <tbody>
                   {filteredRecords.map((record) => (
                     <tr key={record.id}>
-                      <td>
+                      <td data-label="Date">
                         <strong>{formatDisplayDate(record.date, false)}</strong>
                       </td>
-                      <td>
+                      <td data-label="Animal type">
                         <Badge tone={record.animalType.toLowerCase() === "poultry" ? "amber" : "blue"}>
                           {record.animalType}
                         </Badge>
                       </td>
-                      <td>{record.groupName || "—"}</td>
-                      <td>
+                      <td data-label="Group / animal">{record.groupName || "—"}</td>
+                      <td data-label="Feed type">
                         <strong>{record.feedType}</strong>
                       </td>
-                      <td>{record.quantity}</td>
-                      <td>
+                      <td data-label="Quantity">{record.quantity}</td>
+                      <td data-label="Unit">
                         <span style={{ fontWeight: 600 }}>{record.unit}</span>
                       </td>
-                      <td>{record.cost != null && record.cost > 0 ? formatCurrency(record.cost) : "—"}</td>
-                      <td>{record.supplier || "—"}</td>
-                      <td>
+                      <td data-label="Cost">{record.cost != null && record.cost > 0 ? formatCurrency(record.cost) : "—"}</td>
+                      <td data-label="Supplier">{record.supplier || "—"}</td>
+                      <td data-label="Actions">
                         <div className="kf-row-actions">
                           <IconButton
                             label="Edit"
@@ -1298,7 +1298,7 @@ export default function FeedingView() {
 
           {/* Feed Types Table */}
           <div className="kf-table-wrap">
-            <table className="kf-table">
+            <table className="kf-table kf-table--cards">
               <thead>
                 <tr>
                   <th>Feed Name</th>
@@ -1314,20 +1314,20 @@ export default function FeedingView() {
                   .filter((ft) => ft.animalType === settingsAnimalType)
                   .map((ft) => (
                     <tr key={ft.id} style={{ opacity: ft.isActive ? 1 : 0.6 }}>
-                      <td>
+                      <td data-label="Feed name">
                         <strong>{ft.name}</strong>
                       </td>
-                      <td>
+                      <td data-label="Category">
                         <Badge tone="slate">{ft.category}</Badge>
                       </td>
-                      <td>{ft.defaultUnit}</td>
-                      <td>{ft.kgPerUnit == null ? "—" : formatNumber(ft.kgPerUnit)}</td>
-                      <td>
+                      <td data-label="Default unit">{ft.defaultUnit}</td>
+                      <td data-label="Kg per unit">{ft.kgPerUnit == null ? "—" : formatNumber(ft.kgPerUnit)}</td>
+                      <td data-label="Status">
                         <Badge tone={ft.isActive ? "green" : "slate"}>
                           {ft.isActive ? "Active" : "Hidden"}
                         </Badge>
                       </td>
-                      <td>
+                      <td data-label="Actions">
                         <div className="kf-row-actions">
                           <Button
                             variant="soft"
