@@ -5478,3 +5478,74 @@ body {
     gap: 6px;
   }
 }
+
+/* Preserve native table semantics while presenting dense records as
+   labelled, tappable cards on phones. */
+@media (max-width: 767px) {
+  .kf-table-wrap:has(.kf-table--cards) {
+    overflow: visible;
+    background: transparent;
+  }
+
+  .kf-table--cards,
+  .kf-table--cards tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .kf-table--cards thead {
+    display: none;
+  }
+
+  .kf-table--cards tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .kf-table--cards tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--kf-border);
+    border-radius: 12px;
+    background: var(--kf-surface);
+    box-shadow: var(--kf-shadow-xs);
+  }
+
+  .kf-table--cards td {
+    display: block;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .kf-table--cards td::before {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--kf-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.045em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    content: attr(data-label);
+  }
+
+  .kf-table--cards td:first-child,
+  .kf-table--cards td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .kf-table--cards td:last-child {
+    border-top: 1px solid var(--kf-border);
+  }
+
+  .kf-table--cards .kf-row-actions,
+  .kf-table--cards .kf-actions-cell {
+    gap: 6px;
+  }
+}
