@@ -268,7 +268,7 @@ function MortalityView() {
                 <p className="kf-muted" style={{ textAlign: "center", padding: "1.5rem 0" }}>No deaths recorded in this period.</p>
               ) : (
                 <div className="kf-table-wrap">
-                  <table className="kf-table">
+                  <table className="kf-table kf-table--cards">
                     <thead>
                       <tr>
                         <th>Period</th>
@@ -280,12 +280,12 @@ function MortalityView() {
                     <tbody>
                       {series.map((pt) => (
                         <tr key={pt.label}>
-                          <td>{pt.label}</td>
-                          <td style={{ textAlign: "right" }}>{pt.deaths}</td>
-                          <td style={{ textAlign: "right" }}>
+                          <td data-label="Period">{pt.label}</td>
+                          <td data-label="Animals that died" style={{ textAlign: "right" }}>{pt.deaths}</td>
+                          <td data-label="Starting population" style={{ textAlign: "right" }}>
                             {pt.startPopulation !== null ? pt.startPopulation.toLocaleString() : <span style={{ color: "var(--kf-muted-2)" }}>—</span>}
                           </td>
-                          <td style={{ textAlign: "right" }}>
+                          <td data-label="Mortality rate" style={{ textAlign: "right" }}>
                             {pt.cannotCalculate
                               ? <span style={{ color: "var(--kf-muted-2)", fontStyle: "italic" }}>Cannot calculate</span>
                               : pt.mortalityRatePercent !== null
