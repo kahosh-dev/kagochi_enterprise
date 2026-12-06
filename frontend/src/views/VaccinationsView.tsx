@@ -171,7 +171,7 @@ function VaccGroup({
           {/* Desktop table */}
           <div className="kf-vacc-table--desktop">
             <div className="kf-table-wrap">
-              <table className="kf-table">
+              <table className="kf-table kf-table--cards">
                 <thead>
                   <tr>
                     <th>Vaccine</th>
@@ -914,17 +914,17 @@ export default function VaccinationsView() {
                 <tbody>
                   {schedules.map((s) => (
                     <tr key={s.id}>
-                      <td>{s.species === "poultry" ? "Poultry" : "Cattle"}</td>
-                      <td>
+                      <td data-label="Species">{s.species === "poultry" ? "Poultry" : "Cattle"}</td>
+                      <td data-label="Category">
                         <Badge tone="slate">{s.category}</Badge>
                       </td>
-                      <td>
+                      <td data-label="Vaccine">
                         <strong>{s.vaccineName}</strong>
                       </td>
-                      <td>{s.targetDisease}</td>
-                      <td>Day {s.ageDaysDue}</td>
-                      <td>{s.boosterIntervalDays ? `${s.boosterIntervalDays} days` : "None"}</td>
-                      <td>
+                      <td data-label="Target disease">{s.targetDisease}</td>
+                      <td data-label="Age">Day {s.ageDaysDue}</td>
+                      <td data-label="Booster interval">{s.boosterIntervalDays ? `${s.boosterIntervalDays} days` : "None"}</td>
+                      <td data-label="Actions">
                         <IconButton
                           label="Delete schedule"
                           icon={<Trash2 size={15} />}
@@ -1387,7 +1387,7 @@ export default function VaccinationsView() {
 
           {/* Vaccines Table */}
           <div className="kf-table-wrap">
-            <table className="kf-table">
+            <table className="kf-table kf-table--cards">
               <thead>
                 <tr>
                   <th>Vaccine Name</th>
@@ -1403,20 +1403,20 @@ export default function VaccinationsView() {
                   .filter((v) => v.species === settingsSpecies)
                   .map((vac) => (
                     <tr key={vac.id} style={{ opacity: vac.isActive ? 1 : 0.6 }}>
-                      <td>
+                      <td data-label="Vaccine name">
                         <strong>{vac.name}</strong>
                       </td>
-                      <td>{vac.disease}</td>
-                      <td>{vac.defaultMethod}</td>
-                      <td>
+                      <td data-label="Disease">{vac.disease}</td>
+                      <td data-label="Default method">{vac.defaultMethod}</td>
+                      <td data-label="Status">
                         <Badge tone={vac.isActive ? "green" : "slate"}>
                           {vac.isActive ? "Active" : "Hidden"}
                         </Badge>
                       </td>
-                      <td style={{ fontSize: "12px", color: "var(--kf-muted)" }}>
+                      <td data-label="Notes" style={{ fontSize: "12px", color: "var(--kf-muted)" }}>
                         {vac.notes || "—"}
                       </td>
-                      <td>
+                      <td data-label="Actions">
                         <div className="kf-row-actions">
                           <Button
                             variant="soft"
