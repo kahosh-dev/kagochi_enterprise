@@ -65,6 +65,39 @@ function timeOfDayGreeting(): "morning" | "afternoon" | "evening" {
   return "evening";
 }
 
+function compareTrend(
+  current: number,
+  previous: number,
+  label: string,
+  positiveIsGood = true,
+) {
+  if (previous === 0) {
+    if (current === 0) return undefined;
+    return {
+      value: `New vs ${label}`,
+      direction: "up" as const,
+      good: positiveIsGood,
+    };
+  }
+  const change = Math.round(((current - previous) / previous) * 100);
+  const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  return {
+    value: `${Math.abs(change)}% vs ${label}`,
+    direction,
+    good: direction === "flat" || (positiveIsGood ? direction === "up" : direction === "down"),
+  };
+}
+
+function comparePeriodChange(changePercent: number | null | undefined, positiveIsGood = true) {
+  if (changePercent == null) return undefined;
+  const direction = changePercent > 0 ? "up" : changePercent < 0 ? "down" : "flat";
+  return {
+    value: `${Math.abs(Math.round(changePercent))}% vs previous period`,
+    direction,
+    good: direction === "flat" || (positiveIsGood ? direction === "up" : direction === "down"),
+  };
+}
+
 export default function HomeView({
   poultryCount,
   totalPoultryBirds = 0,
@@ -169,6 +202,10 @@ export default function HomeView({
   const trendYesterdayEggs = productionTrend.find((day) => day.date === addDaysToDateStr(periodInfo.to, -1));
   const endEggs = (trendEndEggs?.eggTrays ?? 0) + (trendEndEggs?.eggPieces ?? 0) / EGGS_PER_TRAY;
   const yesterdayEggs = (trendYesterdayEggs?.eggTrays ?? 0) + (trendYesterdayEggs?.eggPieces ?? 0) / EGGS_PER_TRAY;
+  const trendEndMilk = productionTrend.find((day) => day.date === periodInfo.to)?.milkLitres ?? 0;
+  const trendYesterdayMilk = productionTrend.find((day) => day.date === addDaysToDateStr(periodInfo.to, -1))?.milkLitres ?? 0;
+  const eggKpiTrend = compareTrend(endEggs, yesterdayEggs, "previous day");
+  const milkKpiTrend = compareTrend(trendEndMilk, trendYesterdayMilk, "previous day");
   const eggDeltaBadge = endEggs === 0 && yesterdayEggs === 0
     ? "— vs yesterday"
     : yesterdayEggs === 0
@@ -657,6 +694,7 @@ export default function HomeView({
                 label="Money earned"
                 value={formatCurrency(totalIncome)}
                 hint="Egg, milk, poultry and cattle sales"
+                trend={comparePeriodChange(summary?.income.changePercent)}
                 onClick={() => onNavigate("expenses")}
               />
               <StatCard
@@ -667,6 +705,7 @@ export default function HomeView({
                 label="Money spent"
                 value={formatCurrency(totalExpenses)}
                 hint="Feed, labour, vaccines and maintenance"
+                trend={comparePeriodChange(summary?.expenses.changePercent, false)}
                 onClick={() => onNavigate("expenses")}
               />
               <StatCard
@@ -696,6 +735,8 @@ export default function HomeView({
             label="Eggs collected"
             value={formatNumber(eggsTotal)}
             hint={`${eggLines.reduce((sum, line) => sum + line.recordCount, 0)} collection records`}
+            trend={eggKpiTrend}
+            sparkline={productionTrend.map((day) => day.eggTrays + day.eggPieces / EGGS_PER_TRAY)}
             onClick={() => onNavigate("production")}
           />
           <StatCard
@@ -706,6 +747,8 @@ export default function HomeView({
             label="Milk collected"
             value={`${formatNumber(milkTotal)} L`}
             hint={`${milkLines.reduce((sum, line) => sum + line.recordCount, 0)} milking records`}
+            trend={milkKpiTrend}
+            sparkline={productionTrend.map((day) => day.milkLitres)}
             onClick={() => onNavigate("production")}
           />
           <StatCard
