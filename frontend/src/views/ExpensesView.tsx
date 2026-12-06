@@ -876,7 +876,7 @@ export default function ExpensesView() {
               />
             ) : (
               <div className="kf-table-wrap">
-                <table className="kf-table">
+                <table className="kf-table kf-table--cards">
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -890,20 +890,20 @@ export default function ExpensesView() {
                   <tbody>
                     {currentPeriodIncomes.map((inc) => (
                       <tr key={inc.id}>
-                        <td>
+                        <td data-label="Date">
                           <strong>{formatDisplayDate(inc.date, false)}</strong>
                         </td>
-                        <td>
+                        <td data-label="Category">
                           <Badge tone="green">{inc.category}</Badge>
                         </td>
-                        <td>{inc.description}</td>
-                        <td>{inc.quantity ? `${inc.quantity} ${inc.unit || ""}` : "—"}</td>
-                        <td>
+                        <td data-label="Description">{inc.description}</td>
+                        <td data-label="Quantity / unit">{inc.quantity ? `${inc.quantity} ${inc.unit || ""}` : "—"}</td>
+                        <td data-label="Amount">
                           <strong style={{ color: "var(--kf-green-600, #16a34a)", fontSize: "14px" }}>
                             +{formatCurrency(inc.amount)}
                           </strong>
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           <div className="kf-row-actions">
                             <IconButton
                               label="Edit"
@@ -945,7 +945,7 @@ export default function ExpensesView() {
               />
             ) : (
               <div className="kf-table-wrap">
-                <table className="kf-table">
+                <table className="kf-table kf-table--cards">
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -958,19 +958,19 @@ export default function ExpensesView() {
                   <tbody>
                     {currentPeriodExpenses.map((exp) => (
                       <tr key={exp.id}>
-                        <td>
+                        <td data-label="Date">
                           <strong>{formatDisplayDate(exp.date, false)}</strong>
                         </td>
-                        <td>
+                        <td data-label="Category">
                           <Badge tone="slate">{exp.category}</Badge>
                         </td>
-                        <td>{exp.description}</td>
-                        <td>
+                        <td data-label="Description">{exp.description}</td>
+                        <td data-label="Amount">
                           <strong style={{ color: "var(--kf-red, #dc2626)", fontSize: "14px" }}>
                             -{formatCurrency(exp.amount)}
                           </strong>
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           <div className="kf-row-actions">
                             <IconButton
                               label="Edit"
