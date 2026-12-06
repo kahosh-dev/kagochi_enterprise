@@ -873,7 +873,7 @@ export default function ProductionView() {
               />
             ) : (
               <div className="kf-table-wrap">
-                <table className="kf-table">
+                <table className="kf-table kf-table--cards">
                   <thead>
                     <tr>
                       <th>Batch / Flock</th>
@@ -889,22 +889,22 @@ export default function ProductionView() {
                   <tbody>
                     {poultryBatchSummaries.map((s) => (
                       <tr key={s.batch.id}>
-                        <td>
+                        <td data-label="Batch / flock">
                           <strong>{s.batch.breed}</strong>
                           <div style={{ fontSize: "11.5px", color: "var(--kf-text-muted)" }}>
                             Age: {formatAnimalAge(s.batch.hatchDate, "poultry", { legacyAgeWeeks: s.batch.ageWeeks, isEstimated: s.batch.isHatchDateEstimated }).formatted}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Purpose / stage">
                           <Badge tone="blue">{s.batch.purpose || "Eggs"}</Badge>
                           <div style={{ fontSize: "11.5px", color: "var(--kf-text-muted)", marginTop: "2px" }}>
                             {s.batch.stage || "Adult"}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Population">
                           <strong>{s.liveBirds.toLocaleString()}</strong> birds
                         </td>
-                        <td>
+                        <td data-label="Period eggs">
                           <strong style={{ color: "var(--kf-forest)" }}>
                             {s.trays.toFixed(1)} trays
                           </strong>
@@ -912,10 +912,10 @@ export default function ProductionView() {
                             = {s.totalPieces.toLocaleString()} eggs
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Daily average">
                           {s.dailyAvgTrays.toFixed(1)} trays/d
                         </td>
-                        <td>
+                        <td data-label="Laying status / performance">
                           <Badge tone={s.performanceStatus.tone}>
                             {s.performanceStatus.label}
                           </Badge>
@@ -923,7 +923,7 @@ export default function ProductionView() {
                             {s.performanceStatus.detail}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Trend">
                           <span
                             style={{
                               color: s.comparison.diff >= 0 ? "var(--kf-forest)" : "var(--kf-danger)",
@@ -934,7 +934,7 @@ export default function ProductionView() {
                             {s.comparison.text}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           <div className="kf-actions-cell">
                             <Button
                               variant="secondary"
@@ -991,7 +991,7 @@ export default function ProductionView() {
               />
             ) : (
               <div className="kf-table-wrap">
-                <table className="kf-table">
+                <table className="kf-table kf-table--cards">
                   <thead>
                     <tr>
                       <th>Animal Name</th>
@@ -1007,13 +1007,13 @@ export default function ProductionView() {
                   <tbody>
                     {cattleSummaries.map((c) => (
                       <tr key={c.animal.id}>
-                        <td>
+                        <td data-label="Animal name">
                           <strong>{c.animal.name}</strong>
                           <div style={{ fontSize: "11.5px", color: "var(--kf-text-muted)" }}>
                             {formatAnimalAge(c.animal.dateOfBirth, "cattle", { legacyAgeYears: c.animal.ageYears, isEstimated: c.animal.isBirthDateEstimated }).formatted} • {c.animal.sex === "male" ? "Male" : "Female"}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Tag / breed">
                           <span style={{ fontFamily: "monospace" }}>
                             {c.animal.tagNumber || `#${c.animal.id.slice(0, 6)}`}
                           </span>
@@ -1021,18 +1021,18 @@ export default function ProductionView() {
                             {c.animal.breed}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Category">
                           <Badge tone="slate">{c.animal.category || "Cow"}</Badge>
                         </td>
-                        <td>
+                        <td data-label="Period milk">
                           <strong style={{ color: "var(--kf-forest)", fontSize: "14px" }}>
                             {c.totalMilk.toFixed(1)} L
                           </strong>
                         </td>
-                        <td>
+                        <td data-label="Daily average">
                           <strong>{c.dailyAvgMilk.toFixed(1)} L/day</strong>
                         </td>
-                        <td>
+                        <td data-label="Herd comparison / status">
                           <Badge tone={c.performanceStatus.tone}>
                             {c.performanceStatus.label}
                           </Badge>
@@ -1040,7 +1040,7 @@ export default function ProductionView() {
                             {c.performanceStatus.detail}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Trend">
                           <span
                             style={{
                               color: c.comparison.diff >= 0 ? "var(--kf-forest)" : "var(--kf-danger)",
@@ -1051,7 +1051,7 @@ export default function ProductionView() {
                             {c.comparison.text}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           <div className="kf-actions-cell">
                             <Button
                               variant="secondary"
@@ -1093,7 +1093,7 @@ export default function ProductionView() {
               />
             ) : (
               <div className="kf-table-wrap">
-                <table className="kf-table">
+                <table className="kf-table kf-table--cards">
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -1117,10 +1117,10 @@ export default function ProductionView() {
 
                       return (
                         <tr key={r.id}>
-                          <td>
+                          <td data-label="Date">
                             <strong>{formatDisplayDate(r.date)}</strong>
                           </td>
-                          <td>
+                          <td data-label="Animal / batch">
                             <strong>{r.groupName || r.animalType || "Farm General"}</strong>
                             {r.targetId && (
                               <div style={{ fontSize: "10.5px", color: "var(--kf-text-muted)" }}>
@@ -1128,28 +1128,28 @@ export default function ProductionView() {
                               </div>
                             )}
                           </td>
-                          <td>
+                          <td data-label="Product">
                             <Badge tone={isMilk ? "forest" : "green"}>
                               {isMilk ? "Cattle Milk" : "Poultry Eggs"}
                             </Badge>
                           </td>
-                          <td>
+                          <td data-label="Quantity">
                             <strong style={{ color: "var(--kf-forest)" }}>
                               {qty.toLocaleString()} {r.unit}
                             </strong>
                           </td>
-                          <td>{equiv}</td>
-                          <td>
+                          <td data-label="Equivalent">{equiv}</td>
+                          <td data-label="Destination">
                             <Badge tone={r.destination === "sold" ? "green" : "slate"}>
                               {r.destination || "produced"}
                             </Badge>
                           </td>
-                          <td>
+                          <td data-label="Notes">
                             <span style={{ fontSize: "12px", color: "var(--kf-text-muted)" }}>
                               {r.notes || "—"}
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Actions">
                             <div className="kf-actions-cell">
                               <IconButton
                                 label="Edit"
