@@ -171,7 +171,7 @@ function VaccGroup({
           {/* Desktop table */}
           <div className="kf-vacc-table--desktop">
             <div className="kf-table-wrap">
-              <table className="kf-table kf-table--cards">
+              <table className="kf-table">
                 <thead>
                   <tr>
                     <th>Vaccine</th>
