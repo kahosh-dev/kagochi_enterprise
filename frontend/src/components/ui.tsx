@@ -306,19 +306,21 @@ export function IconButton({
   label,
   icon,
   onClick,
-  tone = "neutral",
+  variant = "ghost",
+  size = "md",
   disabled,
 }: {
   label: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   onClick: () => void;
-  tone?: "neutral" | "danger";
+  variant?: "ghost" | "danger" | "primary";
+  size?: "sm" | "md";
   disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      className={`kf-icon-btn kf-icon-btn--${tone}`}
+      className={`kf-icon-btn kf-icon-btn--${variant} kf-icon-btn--${size}`}
       onClick={onClick}
       aria-label={label}
       title={label}

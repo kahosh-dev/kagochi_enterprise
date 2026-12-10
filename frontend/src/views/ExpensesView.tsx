@@ -35,6 +35,7 @@ import {
 } from "../components/ui";
 import { BarChart, LineChart, type ChartPoint } from "../components/Chart";
 import DatePeriodFilter from "../components/DatePeriodFilter";
+import { ResponsiveDataList, type Column, type RowAction } from "../components/ResponsiveDataList";
 import {
   calculateComparison,
   formatDisplayDate,
@@ -107,6 +108,29 @@ export default function ExpensesView() {
 
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+
+  // Helper function to format date for grouping (e.g., "Fri, 4 Dec")
+  function formatGroupDate(dateStr: string): string {
+    if (!dateStr) return "";
+    const d = new Date(dateStr + "T12:00:00");
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const dateYear = d.getFullYear();
+    
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    
+    const dayName = dayNames[d.getDay()];
+    const monthName = monthNames[d.getMonth()];
+    const day = d.getDate();
+    
+    // Add year if different from current year
+    if (dateYear !== currentYear) {
+      return `${dayName}, ${day} ${monthName} ${dateYear}`;
+    }
+    
+    return `${dayName}, ${day} ${monthName}`;
+  }
 
   async function refreshData() {
     try {
@@ -864,68 +888,75 @@ export default function ExpensesView() {
         {(activeSection === "income" || activeSection === "summary") && (
           <Panel
             title={`Money In / Income Records (${currentPeriodIncomes.length})`}
-            subtitle={`Recorded income for ${periodInfo.label}.`}
+            subtitle={`Recorded income for ${periodInfo.label}. Total: ${formatCurrency(periodIncome)}`}
           >
-            {loading ? (
-              <EmptyState title="Loading income records…" />
-            ) : currentPeriodIncomes.length === 0 ? (
-              <EmptyState
-                icon={<Wallet size={36} />}
-                title="No income recorded for this period"
-                description={`No income entries found between ${periodInfo.from} and ${periodInfo.to}. Add a sales entry above.`}
-              />
-            ) : (
-              <div className="kf-table-wrap">
-                <table className="kf-table kf-table--cards">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Category</th>
-                      <th>Description</th>
-                      <th>Qty / Unit</th>
-                      <th>Amount KES</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentPeriodIncomes.map((inc) => (
-                      <tr key={inc.id}>
-                        <td data-label="Date">
-                          <strong>{formatDisplayDate(inc.date, false)}</strong>
-                        </td>
-                        <td data-label="Category">
-                          <Badge tone="green">{inc.category}</Badge>
-                        </td>
-                        <td data-label="Description">{inc.description}</td>
-                        <td data-label="Quantity / unit">{inc.quantity ? `${inc.quantity} ${inc.unit || ""}` : "—"}</td>
-                        <td data-label="Amount">
-                          <strong style={{ color: "var(--kf-green-600, #16a34a)", fontSize: "14px" }}>
-                            +{formatCurrency(inc.amount)}
-                          </strong>
-                        </td>
-                        <td data-label="Actions">
-                          <div className="kf-row-actions">
-                            <IconButton
-                              label="Edit"
-                              icon={<Pencil size={15} />}
-                              onClick={() => startEdit(inc, "income")}
-                            />
-                            <IconButton
-                              label="Delete"
-                              icon={<Trash2 size={15} />}
-                              onClick={() =>
-                                setDeleteTarget({ id: inc.id, desc: inc.description, type: "income" })
-                              }
-                              tone="danger"
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <ResponsiveDataList
+              columns={[
+                {
+                  key: "description",
+                  header: "Description",
+                  priority: "primary",
+                  render: (inc) => (
+                    <div>
+                      <div style={{ fontSize: "15px", fontWeight: 600, color: "var(--kf-text)", marginBottom: "2px" }}>
+                        {inc.description}
+                      </div>
+                      <div style={{ fontSize: "12px", color: "var(--kf-muted)" }}>
+                        {inc.quantity ? `${inc.quantity} ${inc.unit || ""}` : ""}
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  priority: "primary",
+                  align: "right",
+                  nowrap: true,
+                  render: (inc) => (
+                    <strong style={{ fontSize: "16px", fontWeight: 700, color: "var(--kf-green-600)", whiteSpace: "nowrap" }}>
+                      +{formatCurrency(inc.amount)}
+                    </strong>
+                  ),
+                },
+                {
+                  key: "category",
+                  header: "Category",
+                  priority: "secondary",
+                  render: (inc) => <Badge tone="green">{inc.category}</Badge>,
+                },
+                {
+                  key: "date",
+                  header: "Date",
+                  priority: "secondary",
+                  nowrap: true,
+                  hideOnMobile: true,
+                  render: (inc) => <span style={{ whiteSpace: "nowrap" }}>{formatDisplayDate(inc.date, false)}</span>,
+                },
+              ]}
+              rows={currentPeriodIncomes}
+              rowKey={(inc) => inc.id}
+              actions={[
+                {
+                  label: "Edit",
+                  icon: <Pencil size={16} />,
+                  onClick: (inc) => startEdit(inc, "income"),
+                },
+                {
+                  label: "Delete",
+                  icon: <Trash2 size={16} />,
+                  onClick: (inc) => setDeleteTarget({ id: inc.id, desc: inc.description, type: "income" }),
+                  variant: "danger",
+                },
+              ]}
+              emptyState={{
+                icon: <Wallet size={36} />,
+                title: "No income recorded for this period",
+                description: `No income entries found between ${periodInfo.from} and ${periodInfo.to}. Add a sales entry above.`,
+              }}
+              loading={loading}
+              groupByDate={(inc) => formatGroupDate(inc.date)}
+            />
           </Panel>
         )}
 
@@ -933,66 +964,70 @@ export default function ExpensesView() {
         {(activeSection === "expense" || activeSection === "summary") && (
           <Panel
             title={`Money Out / Expense Records (${currentPeriodExpenses.length})`}
-            subtitle={`Recorded expenses for ${periodInfo.label}.`}
+            subtitle={`Recorded expenses for ${periodInfo.label}. Total: ${formatCurrency(periodExpense)}`}
           >
-            {loading ? (
-              <EmptyState title="Loading expense records…" />
-            ) : currentPeriodExpenses.length === 0 ? (
-              <EmptyState
-                icon={<TrendingDown size={36} />}
-                title="No expenses recorded for this period"
-                description={`No expense entries found between ${periodInfo.from} and ${periodInfo.to}. Add an expense above.`}
-              />
-            ) : (
-              <div className="kf-table-wrap">
-                <table className="kf-table kf-table--cards">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Category</th>
-                      <th>Description</th>
-                      <th>Amount KES</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentPeriodExpenses.map((exp) => (
-                      <tr key={exp.id}>
-                        <td data-label="Date">
-                          <strong>{formatDisplayDate(exp.date, false)}</strong>
-                        </td>
-                        <td data-label="Category">
-                          <Badge tone="slate">{exp.category}</Badge>
-                        </td>
-                        <td data-label="Description">{exp.description}</td>
-                        <td data-label="Amount">
-                          <strong style={{ color: "var(--kf-red, #dc2626)", fontSize: "14px" }}>
-                            -{formatCurrency(exp.amount)}
-                          </strong>
-                        </td>
-                        <td data-label="Actions">
-                          <div className="kf-row-actions">
-                            <IconButton
-                              label="Edit"
-                              icon={<Pencil size={15} />}
-                              onClick={() => startEdit(exp, "expense")}
-                            />
-                            <IconButton
-                              label="Delete"
-                              icon={<Trash2 size={15} />}
-                              onClick={() =>
-                                setDeleteTarget({ id: exp.id, desc: exp.description, type: "expense" })
-                              }
-                              tone="danger"
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <ResponsiveDataList
+              columns={[
+                {
+                  key: "description",
+                  header: "Description",
+                  priority: "primary",
+                  render: (exp) => (
+                    <div style={{ fontSize: "15px", fontWeight: 600, color: "var(--kf-text)" }}>
+                      {exp.description}
+                    </div>
+                  ),
+                },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  priority: "primary",
+                  align: "right",
+                  nowrap: true,
+                  render: (exp) => (
+                    <strong style={{ fontSize: "16px", fontWeight: 700, color: "var(--kf-red)", whiteSpace: "nowrap" }}>
+                      -{formatCurrency(exp.amount)}
+                    </strong>
+                  ),
+                },
+                {
+                  key: "category",
+                  header: "Category",
+                  priority: "secondary",
+                  render: (exp) => <Badge tone="slate">{exp.category}</Badge>,
+                },
+                {
+                  key: "date",
+                  header: "Date",
+                  priority: "secondary",
+                  nowrap: true,
+                  hideOnMobile: true,
+                  render: (exp) => <span style={{ whiteSpace: "nowrap" }}>{formatDisplayDate(exp.date, false)}</span>,
+                },
+              ]}
+              rows={currentPeriodExpenses}
+              rowKey={(exp) => exp.id}
+              actions={[
+                {
+                  label: "Edit",
+                  icon: <Pencil size={16} />,
+                  onClick: (exp) => startEdit(exp, "expense"),
+                },
+                {
+                  label: "Delete",
+                  icon: <Trash2 size={16} />,
+                  onClick: (exp) => setDeleteTarget({ id: exp.id, desc: exp.description, type: "expense" }),
+                  variant: "danger",
+                },
+              ]}
+              emptyState={{
+                icon: <TrendingDown size={36} />,
+                title: "No expenses recorded for this period",
+                description: `No expense entries found between ${periodInfo.from} and ${periodInfo.to}. Add an expense above.`,
+              }}
+              loading={loading}
+              groupByDate={(exp) => formatGroupDate(exp.date)}
+            />
           </Panel>
         )}
       </div>

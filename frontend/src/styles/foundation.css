@@ -1356,3 +1356,276 @@ body.kf-drawer-lock {
     grid-column: 1 / -1;
   }
 }
+
+/* =====================================================
+   12. MOBILE-FIRST RESPONSIVE UTILITIES
+   ===================================================== */
+
+/* Global mobile-first text sizing */
+@media (max-width: 767px) {
+  /* Page titles */
+  .kf-page-title,
+  .management-header h2 {
+    font-size: 20px !important;
+    line-height: 1.3;
+  }
+
+  /* Card titles */
+  .kf-panel-title,
+  .card-heading h3 {
+    font-size: 16px !important;
+  }
+
+  /* Body text */
+  .kf-page-description,
+  .management-header p,
+  p {
+    font-size: 14px;
+  }
+
+  /* Helper text */
+  .kf-field-hint,
+  .kf-stat-hint,
+  small {
+    font-size: 12px;
+  }
+
+  /* KPI values */
+  .kf-stat-value {
+    font-size: 24px;
+  }
+
+  /* Labels - replace uppercase letter-spaced with sentence case */
+  .kf-stat-label,
+  .kf-eyebrow {
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--kf-muted);
+  }
+}
+
+/* Minimum widths for flex/grid children */
+.kf-panel,
+.kf-stat,
+.kf-field,
+.kf-form-grid > *,
+.kf-grid > *,
+.record-card,
+.dashboard-card {
+  min-width: 0;
+}
+
+/* Input fields mobile-first */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea,
+  .kf-input {
+    width: 100% !important;
+    min-height: 44px;
+    font-size: 16px; /* Prevents iOS zoom on focus */
+    box-sizing: border-box;
+  }
+
+  /* Touch targets minimum */
+  button,
+  .kf-btn,
+  a[role="button"] {
+    min-height: 44px;
+    padding: 12px 16px;
+  }
+}
+
+/* Text overflow handling */
+.kf-text-nowrap,
+.nowrap {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Numbers and dates never wrap */
+.kf-amount,
+.kf-date,
+.kf-number,
+[data-nowrap="true"] {
+  white-space: nowrap;
+}
+
+/* Prevent mid-word breaks */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.kf-page-title,
+.kf-panel-title,
+.kf-stat-label {
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* Allow wrapping for long IDs/URLs only */
+.kf-id,
+.kf-url {
+  overflow-wrap: anywhere;
+}
+
+/* Responsive gaps */
+@media (max-width: 767px) {
+  .kf-grid--stats,
+  .kf-stat-grid {
+    gap: 12px;
+  }
+
+  .kf-panel {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .kf-panel + .kf-panel {
+    margin-top: 12px;
+  }
+}
+
+/* Page actions on mobile */
+@media (max-width: 767px) {
+  .kf-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .kf-page-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .kf-page-actions .kf-btn {
+    width: 100%;
+  }
+}
+
+/* Chip/badge styles */
+@media (max-width: 767px) {
+  .kf-badge,
+  .farm-status,
+  .kf-chip {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+}
+
+/* Filter tabs - horizontal scrollable chips */
+@media (max-width: 767px) {
+  .kf-filter-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+
+  .kf-filter-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .kf-filter-tab {
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 8px 16px;
+    white-space: nowrap;
+  }
+
+  /* Fade effect on right edge */
+  .kf-filter-tabs-wrapper {
+    position: relative;
+  }
+
+  .kf-filter-tabs-wrapper::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 40px;
+    height: 100%;
+    background: linear-gradient(to left, var(--kf-cream), transparent);
+    pointer-events: none;
+  }
+}
+
+/* Sort control compact */
+@media (max-width: 767px) {
+  .kf-sort-control {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+  }
+
+  .kf-sort-select {
+    font-size: 14px;
+    height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--kf-radius);
+  }
+}
+
+/* Visual weight reduction on mobile */
+@media (max-width: 767px) {
+  .farm-background,
+  .kf-background-deco {
+    opacity: 0.3;
+  }
+}
+
+/* Cards spacing */
+@media (max-width: 767px) {
+  .record-list,
+  .kf-card-list {
+    gap: 12px;
+  }
+
+  .record-card,
+  .kf-card {
+    padding: 16px;
+    border-radius: 16px;
+    box-shadow: var(--kf-shadow-xs);
+  }
+}
+
+/* Two-column grid inside cards */
+@media (max-width: 767px) {
+  .kf-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px 12px;
+  }
+
+  .kf-card-grid-item {
+    min-width: 0;
+  }
+
+  .kf-card-grid-label {
+    font-size: 11px;
+    color: var(--kf-muted-2);
+    margin-bottom: 2px;
+  }
+
+  .kf-card-grid-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--kf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
