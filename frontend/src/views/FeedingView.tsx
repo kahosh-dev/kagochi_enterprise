@@ -46,6 +46,7 @@ import {
 import { SearchableSelect } from "../components/SearchableSelect";
 import FeedTrendChart, { type FeedTrendPoint } from "../components/FeedTrendChart";
 import DatePeriodFilter from "../components/DatePeriodFilter";
+import { ResponsiveDataList, type Column, type RowAction } from "../components/ResponsiveDataList";
 import {
   calculateComparison,
   formatDisplayDate,
@@ -121,6 +122,28 @@ export default function FeedingView() {
 
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [successMsg, setSuccessMsg] = useState<string>("");
+
+  // Helper function to format date for grouping
+  function formatGroupDate(dateStr: string): string {
+    if (!dateStr) return "";
+    const d = new Date(dateStr + "T12:00:00");
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const dateYear = d.getFullYear();
+    
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    
+    const dayName = dayNames[d.getDay()];
+    const monthName = monthNames[d.getMonth()];
+    const day = d.getDate();
+    
+    if (dateYear !== currentYear) {
+      return `${dayName}, ${day} ${monthName} ${dateYear}`;
+    }
+    
+    return `${dayName}, ${day} ${monthName}`;
+  }
 
   async function refreshData() {
     try {
@@ -1061,76 +1084,94 @@ export default function FeedingView() {
             />
           }
         >
-          {loading ? (
-            <EmptyState title="Loading feeding records…" description="Fetching records from database." />
-          ) : filteredRecords.length === 0 ? (
-            <EmptyState
-              icon={<Wheat size={36} />}
-              title="No feeding records for this period"
-              description={
+          <ResponsiveDataList
+            columns={[
+              {
+                key: "feedType",
+                header: "Feed Type",
+                priority: "primary",
+                render: (record) => (
+                  <div>
+                    <div style={{ fontSize: "15px", fontWeight: 600, color: "var(--kf-text)", marginBottom: "2px" }}>
+                      {record.feedType}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "var(--kf-muted)" }}>
+                      {record.quantity} {record.unit}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: "cost",
+                header: "Cost",
+                priority: "primary",
+                align: "right",
+                nowrap: true,
+                render: (record) => (
+                  record.cost != null && record.cost > 0 ? (
+                    <strong style={{ fontSize: "15px", fontWeight: 700, color: "var(--kf-text)", whiteSpace: "nowrap" }}>
+                      {formatCurrency(record.cost)}
+                    </strong>
+                  ) : (
+                    <span style={{ color: "var(--kf-muted)", fontSize: "14px" }}>—</span>
+                  )
+                ),
+              },
+              {
+                key: "animalType",
+                header: "Animal",
+                priority: "secondary",
+                render: (record) => (
+                  <Badge tone={record.animalType.toLowerCase() === "poultry" ? "amber" : "blue"}>
+                    {record.animalType}
+                  </Badge>
+                ),
+              },
+              {
+                key: "groupName",
+                header: "Group",
+                priority: "secondary",
+                render: (record) => <span>{record.groupName || "—"}</span>,
+              },
+              {
+                key: "supplier",
+                header: "Supplier",
+                priority: "detail",
+                render: (record) => <span>{record.supplier || "—"}</span>,
+              },
+              {
+                key: "notes",
+                header: "Notes",
+                priority: "detail",
+                render: (record) => <span>{record.notes || "—"}</span>,
+              },
+            ]}
+            rows={filteredRecords}
+            rowKey={(record) => record.id}
+            actions={[
+              {
+                label: "Edit",
+                icon: <Pencil size={16} />,
+                onClick: (record) => startEdit(record),
+              },
+              {
+                label: "Delete",
+                icon: <Trash2 size={16} />,
+                onClick: (record) => setDeleteId(record.id),
+                variant: "danger",
+              },
+            ]}
+            emptyState={{
+              icon: <Wheat size={36} />,
+              title: "No feeding records for this period",
+              description:
                 animalFilter === "All"
                   ? `No records found between ${periodInfo.from} and ${periodInfo.to}. Add a feeding entry above.`
-                  : `No feeding records for ${animalFilter} in this period.`
-              }
-            />
-          ) : (
-            <div className="kf-table-wrap">
-              <table className="kf-table kf-table--cards">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Animal Type</th>
-                    <th>Group / Animal</th>
-                    <th>Feed Type</th>
-                    <th>Quantity</th>
-                    <th>Unit</th>
-                    <th>Cost KES</th>
-                    <th>Supplier</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRecords.map((record) => (
-                    <tr key={record.id}>
-                      <td data-label="Date">
-                        <strong>{formatDisplayDate(record.date, false)}</strong>
-                      </td>
-                      <td data-label="Animal type">
-                        <Badge tone={record.animalType.toLowerCase() === "poultry" ? "amber" : "blue"}>
-                          {record.animalType}
-                        </Badge>
-                      </td>
-                      <td data-label="Group / animal">{record.groupName || "—"}</td>
-                      <td data-label="Feed type">
-                        <strong>{record.feedType}</strong>
-                      </td>
-                      <td data-label="Quantity">{record.quantity}</td>
-                      <td data-label="Unit">
-                        <span style={{ fontWeight: 600 }}>{record.unit}</span>
-                      </td>
-                      <td data-label="Cost">{record.cost != null && record.cost > 0 ? formatCurrency(record.cost) : "—"}</td>
-                      <td data-label="Supplier">{record.supplier || "—"}</td>
-                      <td data-label="Actions">
-                        <div className="kf-row-actions">
-                          <IconButton
-                            label="Edit"
-                            icon={<Pencil size={15} />}
-                            onClick={() => startEdit(record)}
-                          />
-                          <IconButton
-                            label="Delete"
-                            icon={<Trash2 size={15} />}
-                            onClick={() => setDeleteId(record.id)}
-                            tone="danger"
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  : `No feeding records for ${animalFilter} in this period.`,
+            }}
+            loading={loading}
+            groupByDate={(record) => formatGroupDate(record.date)}
+          />
         </Panel>
       </div>
 
