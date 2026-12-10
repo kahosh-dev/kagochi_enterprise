@@ -816,7 +816,7 @@ export default function PoultryView() {
                             />
                             <IconButton
                               label={popEvents.some((event) => event.targetId === b.id) || b.currentCount !== b.initialCount ? "Reconcile population history before deleting" : "Delete"}
-                              tone="danger"
+                              variant="danger"
                               icon={<Trash2 size={16} />}
                               disabled={popEvents.some((event) => event.targetId === b.id) || b.currentCount !== b.initialCount}
                               onClick={() => handleDelete(b.id, `${b.breed} (${b.purpose})`)}

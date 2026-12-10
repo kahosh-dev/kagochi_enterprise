@@ -422,7 +422,7 @@ function SurvivorView() {
                           label="Delete event"
                           icon={<Trash2 size={15} strokeWidth={1.5} />}
                           onClick={() => handleDelete(ev.id)}
-                          tone="danger"
+                          variant="danger"
                         />
                       </td>
                     </tr>

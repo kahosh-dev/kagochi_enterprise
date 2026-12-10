@@ -1158,7 +1158,7 @@ export default function ProductionView() {
                               />
                               <IconButton
                                 label="Delete"
-                                tone="danger"
+                                variant="danger"
                                 icon={<Trash2 size={15} />}
                                 onClick={() => setDeleteConfirm({ id: r.id })}
                               />

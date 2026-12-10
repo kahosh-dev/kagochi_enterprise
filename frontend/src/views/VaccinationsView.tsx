@@ -161,7 +161,7 @@ function VaccGroup({
                     label="Delete"
                     icon={<Trash2 size={15} />}
                     onClick={() => onDelete(v.id)}
-                    tone="danger"
+                    variant="danger"
                   />
                 </div>
               </div>
@@ -225,7 +225,7 @@ function VaccGroup({
                             label="Delete"
                             icon={<Trash2 size={15} />}
                             onClick={() => onDelete(v.id)}
-                            tone="danger"
+                            variant="danger"
                           />
                         </div>
                       </td>
@@ -929,7 +929,7 @@ export default function VaccinationsView() {
                           label="Delete schedule"
                           icon={<Trash2 size={15} />}
                           onClick={() => handleDeleteSch(s.id)}
-                          tone="danger"
+                          variant="danger"
                         />
                       </td>
                     </tr>
@@ -1442,7 +1442,7 @@ export default function VaccinationsView() {
                           <IconButton
                             label="Delete"
                             icon={<Trash2 size={14} />}
-                            tone="danger"
+                            variant="danger"
                             onClick={() => handleDeleteCustomVaccine(vac.id)}
                           />
                         </div>

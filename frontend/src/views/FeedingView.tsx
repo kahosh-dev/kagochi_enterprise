@@ -36,7 +36,6 @@ import {
   Field,
   Button,
   IconButton,
-  EmptyState,
   ErrorBanner,
   Notice,
   Segmented,
@@ -46,7 +45,7 @@ import {
 import { SearchableSelect } from "../components/SearchableSelect";
 import FeedTrendChart, { type FeedTrendPoint } from "../components/FeedTrendChart";
 import DatePeriodFilter from "../components/DatePeriodFilter";
-import { ResponsiveDataList, type Column, type RowAction } from "../components/ResponsiveDataList";
+import { ResponsiveDataList } from "../components/ResponsiveDataList";
 import {
   calculateComparison,
   formatDisplayDate,
@@ -1394,7 +1393,7 @@ export default function FeedingView() {
                           <IconButton
                             label="Delete"
                             icon={<Trash2 size={14} />}
-                            tone="danger"
+                            variant="danger"
                             onClick={() => handleDeleteCustomFeedType(ft.id)}
                           />
                         </div>

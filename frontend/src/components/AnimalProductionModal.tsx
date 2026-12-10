@@ -933,7 +933,7 @@ export default function AnimalProductionModal({
                           />
                           <IconButton
                             label="Delete"
-                            tone="danger"
+                            variant="danger"
                             icon={<Trash2 size={15} />}
                             onClick={() => setDeleteConfirmId(r.id)}
                           />

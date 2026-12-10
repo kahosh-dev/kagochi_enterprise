@@ -24,7 +24,6 @@ import {
   Panel,
   Field,
   Button,
-  IconButton,
   EmptyState,
   ErrorBanner,
   Notice,
@@ -35,7 +34,7 @@ import {
 } from "../components/ui";
 import { BarChart, LineChart, type ChartPoint } from "../components/Chart";
 import DatePeriodFilter from "../components/DatePeriodFilter";
-import { ResponsiveDataList, type Column, type RowAction } from "../components/ResponsiveDataList";
+import { ResponsiveDataList } from "../components/ResponsiveDataList";
 import {
   calculateComparison,
   formatDisplayDate,

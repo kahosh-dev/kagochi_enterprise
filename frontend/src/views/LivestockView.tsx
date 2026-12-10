@@ -1069,7 +1069,7 @@ export default function LivestockView() {
                             />
                             <IconButton
                               label={popEvents.some((event) => event.targetId === a.id) || (a.status && a.status !== "active") ? "Reconcile population history before deleting" : "Delete"}
-                              tone="danger"
+                              variant="danger"
                               icon={<Trash2 size={16} />}
                               disabled={popEvents.some((event) => event.targetId === a.id) || (a.status !== undefined && a.status !== "active")}
                               onClick={() => handleDelete(a.id, a.name)}
