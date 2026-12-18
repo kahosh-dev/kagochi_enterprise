@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://kagochi-enterprise.onrender.com/api/:path*"
+      "destination": "https://kagochi-pg-test.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
